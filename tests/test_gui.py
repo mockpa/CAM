@@ -455,3 +455,33 @@ def test_operation_without_a_shape_is_flagged(qtbot, window, ex):
     assert "pick a shape" in form.warning.text()
     form._set("shape", "gone")
     assert "shape 'gone' is not in the job" in form.warning.text()
+
+
+def test_tool_bench_is_shown_read_only(qtbot, window, ex, tmp_path, monkeypatch):
+    import subprocess
+
+    from camcore import toolbench
+    origin = tmp_path / "bench"
+    origin.mkdir()
+    lib = json.loads((EX / "tools.json").read_text())
+    (origin / "tools.json").write_text(json.dumps({k: {kk: v for kk, v in t.items() if kk != "number"}
+                                                   for k, t in lib.items()}))
+    (origin / "rack.json").write_text(json.dumps({"pockets": 6, "rack": {"1": "em3", "2": "em6"}}))
+    for cmd in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@example.com",
+                                               "commit", "-qm", "tools"]):
+        subprocess.run(["git", "-C", str(origin), *cmd], check=True, capture_output=True)
+    monkeypatch.setenv("CAMCORE_BENCH_URL", str(origin))
+    monkeypatch.setenv("CAMCORE_BENCH_DIR", str(tmp_path / "cache"))
+    monkeypatch.setattr(toolbench, "_current", None)
+    job = json.loads((ex / "sign_job.json").read_text())
+    job["tool_library"] = "bench:"
+    (ex / "sign_job.json").write_text(json.dumps(job))
+    te = window(ex / "sign_job.json").tools_panel
+    assert te.bench and te.names()[:2] == ["em3", "em6"] and te.data["em3"]["number"] == 1
+    assert "number" not in te.data["v90"]                      # in the inventory, not in the rack
+    assert "tool bench" in te.title.text()
+    col = 1 + [f.name for f in te.fields].index("diameter")
+    te.tools.item(0, col).setText("3.0")
+    assert te.data["em3"]["diameter"] == 3.175 and not te.dirty
+    assert not te.save()
+    assert [b.isEnabled() for b in te.buttons] == [False] * 5 + [True]

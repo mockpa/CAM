@@ -192,7 +192,7 @@ class MainWindow(QMainWindow):
         self.job_panel.set_project(project)
         self.shapes_panel.set_project(project)
         self.ops_panel.set_project(project)
-        self.tools_panel.load(project.library_path())
+        self._load_tools()
         if not self.out_dir_custom:
             self.out_edit.setText(str(self.out_dir()))
         self.viewer.show_file(None, "Preview or Export to see the program here.")
@@ -205,8 +205,12 @@ class MainWindow(QMainWindow):
     def _changed(self):
         self._title()
 
+    def _load_tools(self):
+        p = self.project
+        self.tools_panel.load(p.library_path(), bench=p.bench_library if p.uses_bench() else None)
+
     def _library_moved(self):
-        self.tools_panel.load(self.project.library_path())
+        self._load_tools()
         self.ops_panel.refresh()
 
     def _library_saved(self):

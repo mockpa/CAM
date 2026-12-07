@@ -17,6 +17,7 @@ from . import ops
 from .job import build_shape, cutting_data, param_sources
 from .tools import Tool, library_from_dict
 from .wizard import STRATEGIES, portable
+from .toolbench import is_bench
 
 OP_KINDS = ("pocket", "profile", "vcarve", "inlay", "drill", "rotary_rough", "rotary_finish", "surface_rough",
             "surface_finish")
@@ -153,7 +154,7 @@ def _shape_files(spec: dict):
 def file_refs(job: dict):
     """(container, key) of every file path in a job, relative to the job's folder."""
     for k in ("tool_library", "machine"):
-        if k in job:
+        if k in job and not (k == "tool_library" and is_bench(job[k])):
             yield job, k
     for spec in job.get("shapes", {}).values():
         for s in _shape_files(spec):
@@ -180,7 +181,7 @@ def job_library(job: dict, base: Path) -> dict:
     from .check import job_library as library
     try:
         return library(job, base)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, RuntimeError):       # JSONDecodeError is a ValueError
         return dict(job.get("tools", {}))
 
 
@@ -242,8 +243,25 @@ class Project:
         return portable(Path(path), self.base)
 
     def library_path(self) -> Path | None:
+        """The library file, or None (no library, or the tool bench: see bench())."""
         lib = self.job.get("tool_library")
-        return self.base / lib if lib else None
+        return self.base / lib if lib and not is_bench(lib) else None
+
+    def uses_bench(self) -> bool:
+        return is_bench(self.job.get("tool_library"))
+
+    def bench_library(self) -> tuple[dict, str]:
+        """(every bench tool, racked ones with their pocket number; a title) for the
+        read-only tool view. Raises OSError/RuntimeError/ValueError like toolbench."""
+        from . import toolbench
+        bench = toolbench.current()
+        lib, unracked = toolbench.load(bench.path)
+        inventory = json.loads((bench.path / toolbench.TOOLS_FILE).read_text())
+        data = {**lib, **{k: inventory[k] for k in unracked}}
+        title = f"{bench.describe()}, {len(lib)} loaded, {len(unracked)} not in the rack"
+        if bench.warning:
+            title += f" (warning: {bench.warning})"
+        return data, title
 
     def library(self) -> dict:
         return job_library(self.job, self.base)

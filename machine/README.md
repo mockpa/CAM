@@ -50,3 +50,26 @@ docker run --rm -v "$PWD/out:/work" camcore-sim check /work/sign.ngc
 
 When the machine runs, IMPLEMENTATION_GUIDE step 4 replaces these files with an import of the real
 LinuxCNC config.
+
+## Tool bench on the LinuxCNC PC
+
+The tools live in the central tool bench repository (`docs/MANUAL.md` section 10.1). On the
+LinuxCNC PC, once (needs `git` and `python3`, nothing else from camcore):
+
+```bash
+mkdir -p ~/bin
+scp camcore/toolbench.py machine/linuxcnc/start-linuxcnc.sh linuxcnc:bin/   # from this repo
+ssh linuxcnc 'git clone https://github.com/mockpa/cnc_tool_bench.git ~/.cache/camcore/tool_bench'
+```
+
+Then start LinuxCNC through the wrapper (also in the desktop launcher's `Exec=` line):
+
+```bash
+~/bin/start-linuxcnc.sh ~/linuxcnc/configs/printnc/printnc.ini
+```
+
+It pulls the bench, rewrites the `TOOL_TABLE` of that INI (old one kept as `tool.tbl.bak`) and
+starts LinuxCNC. Measured lengths stay; a pocket that got another tool is set to Z0 and must be
+measured (M6) before it cuts. It never touches the table while LinuxCNC runs. Manually:
+`python3 ~/bin/toolbench.py sync-tbl ~/linuxcnc/configs/printnc/tool.tbl`. Copy `toolbench.py`
+again after it changes here.

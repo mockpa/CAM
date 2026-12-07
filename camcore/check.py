@@ -20,7 +20,8 @@ import threading
 from pathlib import Path
 
 from .body import scene
-from .job import load_job, run_job
+from . import toolbench
+from .job import library_data, load_job, run_job
 from .post import job_post
 from .tooltable import to_tbl
 from .verify import Machine, machine_from_library, run
@@ -32,12 +33,9 @@ PROGRESS = re.compile(r"CAMCORE-PROGRESS line (\d+)\s*$")   # printed by sim/run
 
 
 def job_library(job: dict, base: Path) -> dict:
-    """The job's tool library as raw dicts (library file plus inline tools)."""
-    lib = {}
-    if "tool_library" in job:
-        lib.update(json.loads((base / job["tool_library"]).read_text()))
-    lib.update(job.get("tools", {}))
-    return lib
+    """The job's tool library as raw dicts (library file or tool bench, plus inline tools)."""
+    lib, _, _ = library_data(job, base)
+    return {**lib, **job.get("tools", {})}
 
 
 def sim_var(work_offset: dict) -> str:
@@ -149,8 +147,21 @@ def check(job_path, out_dir="out", machine_path=None, sim: bool = True, image: s
         machine_path = base / job["machine"] if "machine" in job else DEFAULT_MACHINE
     machine_path = Path(machine_path)
     mdata = json.loads(machine_path.read_text())
-    library = job_library(job, base)
     lines.append(f"machine: {machine_path}")
+    bench = None
+    if toolbench.is_bench(job.get("tool_library")):
+        try:                                  # every check starts from the bench's latest commit
+            bench = toolbench.current(refresh=True)
+            lines.append(f"tools: {bench.describe()} ({toolbench.bench_url()})")
+            if bench.warning:
+                lines.append(f"warning: {bench.warning}")
+        except (OSError, RuntimeError) as e:
+            fail(f"tool bench: {e}")
+    try:
+        library = job_library(job, base)
+    except (OSError, ValueError) as e:
+        fail(f"tool library: {e}")
+        library = dict(job.get("tools", {}))
 
     gcode = motions = stock_sim = issues = None
     machine = machine_from_library(Machine.load(machine_path), library)
@@ -161,6 +172,9 @@ def check(job_path, out_dir="out", machine_path=None, sim: bool = True, image: s
     try:
         paths = run_job(job, base)
         gcode = job_post(job).emit(paths)
+        if bench is not None:                 # which tool data the program was made with
+            head, sep, rest = gcode.partition("\n")
+            gcode = f"{head}{sep}({bench.describe()}){sep}{rest}"
         lines += [f"note: {n}" for tp in paths for n in tp.notes]
     except Exception as e:                    # noqa: BLE001 - any failure here must end in a report
         fail(f"G-code generation: {type(e).__name__}: {e}")

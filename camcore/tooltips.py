@@ -120,7 +120,8 @@ PARAM_TIPS = {
 JOB_TIPS = {
     "post": "The controller the program is written for: linuxcnc (the PrintNC) or grbl (no A axis)",
     "material": "Picks each tool's feeds and speeds for this material from the tool library",
-    "tool_library": "The tool library file, relative to the job",
+    "tool_library": "The tool library file, relative to the job, or bench: for the central tool bench "
+                    "(git repository, see camcore/toolbench.py)",
     "machine": "The machine profile: travel, tool changer, body model (empty: the PrintNC profile)",
     "tool_order": "as written: operations in list order; minimize_changes: grouped by tool",
     "stock": "Required. The block or bar you clamp: box, cylinder or bar, in work coordinates",

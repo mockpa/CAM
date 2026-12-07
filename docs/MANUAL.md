@@ -459,7 +459,7 @@ Top level:
 | `post` | `"linuxcnc"` (default) or `"grbl"` (no A axis, M0 pause at tool changes) |
 | `post_options` | `{"arcs": false}` for G1 only, `{"arc_tolerance": 0.005}` |
 | `machine` | machine JSON, relative to the job (default `machine/printnc_provisional.json`) |
-| `tool_library` | tool library file, relative to the job |
+| `tool_library` | tool library file, relative to the job, or `"bench:"` (section 10.1) |
 | `tools` | extra tools defined in the job, same format as the library |
 | `material` | picks each tool's feeds and speeds |
 | `stock` | **required**. `{"type": "box", "x": [..], "y": [..], "z": [bottom, top]}`, `{"type": "cylinder", "diameter": D, "x": [..], "chuck_hold": h}` or `{"type": "bar", "x": [..], "y": [..], "z": [..], "chuck_hold": h}` (bar: cross-section at A = 0, around the axis) |
@@ -553,6 +553,34 @@ The app's operation form lists exactly these, with the inherited values filled i
 
 `length` is something else: it becomes the Z offset in the generated `tool.tbl` for the sim; leave it
 out (the PrintNC's M6 remap measures tool length).
+
+### 10.1 The central tool bench
+
+Instead of a library file, a job can use the shared tool bench, one git repository that camcore
+and the machine both read (default `https://github.com/mockpa/cnc_tool_bench.git`):
+
+```json
+"tool_library": "bench:"
+```
+
+The repository holds two files:
+
+- `tools.json`: every tool you own, in the format above but **without `number`**;
+- `rack.json`: what is in the changer, `{"pockets": 6, "rack": {"1": "em3", "2": "em6"}}`.
+  A tool's number comes only from its pocket here.
+
+camcore keeps a clone in `~/.cache/camcore/tool_bench` (`CAMCORE_BENCH_DIR`; another repository:
+`CAMCORE_BENCH_URL`). Every `camcore check` pulls it first; offline it uses the clone as it is and
+says so in the report. The report and the second line of the `.ngc` name the bench commit the
+program was made with. A job that uses a tool that is not in the rack is refused. `camcore tools
+pull` updates the clone, `camcore tools show` lists the rack. The desktop app shows the bench
+read-only on its Tool library tab (Revert pulls again): edit the repository, not the clone.
+
+On the LinuxCNC PC, `machine/linuxcnc/start-linuxcnc.sh` rebuilds `tool.tbl` from the rack and then
+starts LinuxCNC (see `machine/README.md`). The machine owns the tool lengths: a pocket that still
+holds the same tool keeps its measured Z; a pocket with another tool gets Z0 until the next M6
+measures it; rows outside the pockets (the probe, T99) stay as they are. If the sync fails, LinuxCNC
+starts with the old table.
 
 ## 11. Machine profile reference
 

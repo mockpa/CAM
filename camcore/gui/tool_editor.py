@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QInputDialog, QLabel, QPushButton,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QInputDialog, QLabel, QPushButton,
                                QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ..tooltips import CUTTING_TIPS, TOOL_TIPS
@@ -21,10 +21,12 @@ class ToolEditor(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.path, self.data, self.dirty = None, {}, False
+        self.bench, self._bench_source = False, None
         v = QVBoxLayout(self)
         self.title = QLabel()
         v.addWidget(self.title)
         bar = QHBoxLayout()
+        self.buttons = []
         for label, fn, tip in [
                 ("Add tool", self.add_tool, "Add a tool in the next free ATC pocket"),
                 ("Remove tool", self.remove_tool, "Delete the selected tool"),
@@ -37,6 +39,7 @@ class ToolEditor(QWidget):
             b.setToolTip(tip)
             b.clicked.connect(fn)
             bar.addWidget(b)
+            self.buttons.append(b)
         bar.addStretch()
         v.addLayout(bar)
         self.fields = tool_fields()
@@ -64,11 +67,23 @@ class ToolEditor(QWidget):
 
     # --- loading ---------------------------------------------------------------------------------
 
-    def load(self, path: Path | None):
+    def load(self, path: Path | None, bench=None):
+        """Load a library file, or show the tool bench read-only: `bench` is a callable
+        returning (tools, title) (Project.bench_library); edits belong in the bench repo."""
         self.path = Path(path) if path else None
         self.data = {}
         self.status.clear()
-        if self.path is None:
+        self._set_readonly(bench is not None)
+        self._bench_source = bench
+        if bench is not None:
+            self.path = None
+            try:
+                self.data, title = bench()
+                self.title.setText(f"{title}<br>Read-only here: edit tools.json and rack.json in the "
+                                   f"tool bench repository, then Revert to reload.")
+            except (OSError, RuntimeError, ValueError) as e:
+                self.title.setText(f"Cannot read the tool bench: {e}")
+        elif self.path is None:
             self.title.setText("This job names no tool library (\"tool_library\" on the Job tab).")
         else:
             try:
@@ -80,7 +95,23 @@ class ToolEditor(QWidget):
         self.dirty = False
         self._fill_tools()
 
+    def _set_readonly(self, on: bool):
+        self.bench = on
+        for b in self.buttons:
+            b.setEnabled(not on or b.text() == "Revert")
+        triggers = QAbstractItemView.NoEditTriggers if on else QAbstractItemView.AllEditTriggers
+        self.tools.setEditTriggers(triggers)
+        self.cutting.setEditTriggers(triggers)
+
     def revert(self):
+        if self.bench:                        # pull the latest bench
+            from .. import toolbench
+            try:
+                toolbench.current(refresh=True)
+            except (OSError, RuntimeError) as e:
+                self.status.setText(f"could not update the tool bench: {e}")
+            self.load(None, bench=self._bench_source)
+            return
         self.load(self.path)
 
     def names(self) -> list[str]:
@@ -97,12 +128,14 @@ class ToolEditor(QWidget):
                     box = QComboBox()
                     box.addItems(TOOL_KINDS)
                     box.setCurrentText(tool.get("kind", "flat"))
+                    box.setEnabled(not self.bench)
                     box.textActivated.connect(lambda v, n=name: self._set_tool(n, "kind", v))
                     t.setCellWidget(r, c, box)
                     t.setItem(r, c, QTableWidgetItem())
                 elif f.type in (bool, "bool"):
                     it = QTableWidgetItem()
-                    it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable | Qt.ItemIsSelectable)
+                    it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable
+                                | (Qt.NoItemFlags if self.bench else Qt.ItemIsUserCheckable))
                     it.setCheckState(Qt.Checked if tool.get(f.name, f.default) else Qt.Unchecked)
                     t.setItem(r, c, it)
                 else:
@@ -149,6 +182,8 @@ class ToolEditor(QWidget):
         self.status.setText("unsaved changes")
 
     def _set_tool(self, name, key, value):
+        if self.bench:
+            return
         if value is None:
             self.data[name].pop(key, None)
         else:
@@ -156,7 +191,7 @@ class ToolEditor(QWidget):
         self._touch()
 
     def _tool_edited(self, item):
-        if self._loading:
+        if self._loading or self.bench:
             return
         r, c = item.row(), item.column()
         name = list(self.data)[r]
@@ -184,7 +219,7 @@ class ToolEditor(QWidget):
 
     def _cutting_edited(self, item):
         name = self.current()
-        if self._loading or name is None:
+        if self._loading or self.bench or name is None:
             return
         cut = self.data[name].setdefault("cutting", {})
         r, c = item.row(), item.column()

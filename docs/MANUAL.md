@@ -105,13 +105,25 @@ camcore check examples/sign_job.json -o out/sign --no-sim
 ```
 
 ```
-verify: 3249 moves, 0 errors, 0 warnings
+machine: machine/printnc_fraese.json
+manual tool changes: 3 programs, one per tool, run in this order
+  1. sign_1_T1.ngc: T1 em3, touch off Z on the stock top at X80 Y45
+verify sign_1_T1.ngc: 847 moves, 0 errors, 0 warnings
+  2. sign_2_T4.ngc: T4 v60, touch off Z on the stock top at X10 Y45
+verify sign_2_T4.ngc: 2233 moves, 0 errors, 0 warnings
+  3. sign_3_T1.ngc: T1 em3, touch off Z on the stock top at X10 Y45
+verify sign_3_T1.ngc: 169 moves, 0 errors, 0 warnings
 LinuxCNC sim: SKIPPED (--no-sim). Do not run this program on the machine.
-wrote out/sign/sign_scene.json
-wrote out/sign/sign.ngc
+wrote out/sign/sign_1_T1.ngc
+wrote out/sign/sign_2_T4.ngc
+wrote out/sign/sign_3_T1.ngc
 wrote out/sign/sign_view.html
 PASSED WITHOUT SIM
 ```
+
+The sign uses two tools and the real machine has no tool changer, so it becomes one program per
+tool, each with its own Z touch-off (section 8.1). On a machine with a changer
+(`CAMCORE_MACHINE=machine/printnc_provisional.json`) it is one program, `sign.ngc`.
 
 `--no-sim` takes seconds and is what you use while working. Drop it for the final check (a few
 minutes); only then does the report say `PASSED`.
@@ -134,7 +146,8 @@ into the deeper recess.
 camcore check examples/sign_job.json -o out/sign
 ```
 
-When it says `PASSED`, `out/sign/sign.ngc` is the program for the machine (section 8).
+When it says `PASSED`, `out/sign/sign_1_T1.ngc` .. `sign_3_T1.ngc` are the programs for the machine, run
+in that order (section 8).
 
 ## 4. The desktop app
 
@@ -340,6 +353,10 @@ coarser `--resolution` first.
 
 Three kinds, all on the A axis (it turns around X; Z0 is on the axis centreline):
 
+The real machine's profile has no A axis yet (section 11), so rotary jobs need
+`"machine": "../machine/printnc_provisional.json"` (as the examples have) or
+`CAMCORE_MACHINE=machine/printnc_provisional.json` until the rotary unit is commissioned.
+
 | Kind | What it does | How |
 |---|---|---|
 | **Wrapped** | a flat 2.5D job wrapped around a cylinder (Y becomes A) | `"rotary": {"diameter": 40}` on the job; `examples/wrap_job.json` |
@@ -474,7 +491,7 @@ Top level:
 |---|---|
 | `post` | `"linuxcnc"` (default) or `"grbl"` (no A axis, M0 pause at tool changes) |
 | `post_options` | `{"arcs": false}` for G1 only, `{"arc_tolerance": 0.005}` |
-| `machine` | machine JSON, relative to the job (default `machine/printnc_provisional.json`) |
+| `machine` | machine JSON, relative to the job (default `machine/printnc_fraese.json`, the real machine; `$CAMCORE_MACHINE` overrides the default) |
 | `tool_library` | tool library file, relative to the job, or `"bench:"` (section 10.1) |
 | `tools` | extra tools defined in the job, same format as the library |
 | `material` | picks each tool's feeds and speeds |
@@ -609,22 +626,40 @@ stay as they are. If the sync fails, LinuxCNC starts with the old table.
 
 ## 11. Machine profile reference
 
-`machine/printnc_provisional.json` describes the machine for the check; `machine/README.md` lists
-where each number comes from. **All of it is provisional until the machine stands.**
+`machine/printnc_fraese.json` describes the real machine for the check (the default for jobs
+without `"machine"`). It is imported from the LinuxCNC config, which lives as a copy in
+`machine/printnc-fraese/`:
+
+```bash
+scp 'linuxcnc:linuxcnc/configs/printnc-fraese/*' machine/printnc-fraese/   # after changes there
+camcore machine import machine/printnc-fraese/printnc.ini -o machine/printnc_fraese
+```
+
+The import writes `printnc_fraese.json` (travel and rapid rate from the INI, G54 from `linuxcnc.var`,
+`"tool_change": "manual"` because M6 is `hal_manualtoolchange`, the spindle's rpm range),
+`printnc_fraese_sim.ini` (the same limits, speeds and homes on simulated HAL) and the sim's G54.
+It leaves the A axis out until the rotary unit is commissioned (`--a` adds it) and keeps keys it
+does not write itself, such as a `"body"` added by hand. Re-run it after changing the INI or G54.
+
+`machine/printnc_provisional.json` is the planned machine (ATC, A axis, made-up numbers): the
+examples' rotary jobs and the tests use it. `CAMCORE_MACHINE=machine/printnc_provisional.json`
+makes it the default, or name it in a job's `"machine"`.
 
 | Key | Meaning |
 |---|---|
 | `travel` | machine limits per axis (tool-tip machine coordinates) |
 | `work_offset` | G54 the check assumes for flat jobs (and the sim uses) |
 | `rapid_rate` | mm/min, for time estimates |
-| `has_a`, `a_max_diameter` | rotary axis; largest stock the wizard allows |
+| `has_a`, `a_max_diameter` | rotary axis (without it A moves fail and the rotary wizard refuses); largest stock the wizard allows |
+| `spindle_rpm` | `[min, max]`: an S outside fails the check (LinuxCNC would clamp it) |
 | `atc_pockets`, `probe_tool`, `tool_table` | valid tool numbers; the controller's real `tool.tbl` once it exists |
 | `tool_change` | `"manual"`: no tool changer, one program per tool (section 8.1); default: a changer |
-| `sim` | `{"ini": "printnc_sim.ini"}` for the simulator |
+| `sim` | `{"ini": "printnc_fraese_sim.ini"}` for the simulator |
 | `body` | the machine body: spindle parts, gantry, fixed obstacles, rotary unit (format in `camcore/body.py`) |
 
-Once the machine runs: put in the real travel, the real `tool.tbl`, the measured body, and each
-tool's `gauge_length`.
+Still missing on the real machine: the body (spindle, gantry and table are not checked for
+collisions until a measured `"body"` is added) and each tool's `gauge_length`. `tool_table` stays
+`null`: the tool bench numbers the tools and writes the controller's `tool.tbl` (section 10.1).
 
 ## 12. Troubleshooting
 

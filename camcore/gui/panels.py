@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QFileDialog, QFormLayout, QHBoxLayout, QInputDial
                                QListWidget, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
                                QSplitter, QToolButton, QVBoxLayout, QWidget)
 
-from ..check import DEFAULT_MACHINE
+from ..check import default_machine
 from ..post import POSTS
 from ..tooltips import JOB_TIPS, OP_TIPS, STRUCT_TIPS, param_tip
 from ..project import (CHOICES, OP_KINDS, Project, describe_op, effective, format_value, materials, op_params,
@@ -75,7 +75,7 @@ class JobPanel(QWidget):
         self.library.setToolTip(JOB_TIPS["tool_library"])
         add_row(self.form, "Tool library", _path_row(self.library, self._browse_library), JOB_TIPS["tool_library"])
         self.machine = QLineEdit(job.get("machine", ""))
-        self.machine.setPlaceholderText(f"default: {DEFAULT_MACHINE}")
+        self.machine.setPlaceholderText(f"default: {default_machine()}")
         self.machine.textEdited.connect(lambda t: self._set("machine", t.strip() or None))
         self.machine.setToolTip(JOB_TIPS["machine"])
         add_row(self.form, "Machine", _path_row(self.machine, self._browse_machine), JOB_TIPS["machine"])
@@ -121,7 +121,7 @@ class JobPanel(QWidget):
             self.refresh_materials()
 
     def _browse_machine(self):
-        f, _ = QFileDialog.getOpenFileName(self, "Machine", str(DEFAULT_MACHINE.parent), "JSON (*.json)")
+        f, _ = QFileDialog.getOpenFileName(self, "Machine", str(default_machine().parent), "JSON (*.json)")
         if f:
             self.machine.setText(self.project.rel(f))
             self._set("machine", self.machine.text())

@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from camcore import verify
-from camcore.check import DEFAULT_MACHINE, job_library
+from camcore.check import PROVISIONAL_MACHINE, job_library
 from camcore.verify import Machine, Stock, machine_from_library
 
 KERNEL = pytest.importorskip("camcore_verify_kernel")
@@ -44,7 +44,7 @@ def test_examples_replay_the_same(name, monkeypatch):
     """Box stock with flat and V-bits (sign_medial, inlay_pocket), the rectangular bar
     at several A angles with Y offsets (indexed), cylinder stock with ball ends (pawn)."""
     job = json.loads((EX / f"{name}_job.json").read_text())
-    m = machine_from_library(Machine.load(DEFAULT_MACHINE), job_library(job, EX))
+    m = machine_from_library(Machine.load(PROVISIONAL_MACHINE), job_library(job, EX))
     assert_same(*both((EX / f"{name}.ngc").read_text(), m, job["stock"], monkeypatch))
 
 

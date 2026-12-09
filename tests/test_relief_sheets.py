@@ -10,7 +10,7 @@ import pytest
 from scipy import ndimage
 from shapely.geometry import LineString, Polygon, box
 
-from camcore.check import DEFAULT_MACHINE, job_library
+from camcore.check import PROVISIONAL_MACHINE, job_library
 from camcore.job import load_job, run_job
 from camcore.post import job_post
 from camcore.relief import heightfield as hf
@@ -22,7 +22,7 @@ from camcore.verify import Machine, machine_from_library, run
 
 EX = Path(__file__).parent.parent / "examples"
 REL = EX / "relief"
-MDATA = json.loads(DEFAULT_MACHINE.read_text())
+MDATA = json.loads(PROVISIONAL_MACHINE.read_text())
 D, WEB = 6.0, 2.0                     # em6
 
 
@@ -192,7 +192,7 @@ def test_board_machines_clean_with_tabs_and_no_loose_scrap(tmp_path):
     assert [n for tp in paths for n in tp.notes] == []                # every part got both tabs
     assert all(o["tabs"]["at"] and "entry" not in o for o in job["operations"])  # ramps (em6 cannot plunge)
     gcode = job_post(job).emit(paths)
-    machine = machine_from_library(Machine.load(DEFAULT_MACHINE), job_library(job, base))
+    machine = machine_from_library(Machine.load(PROVISIONAL_MACHINE), job_library(job, base))
     issues, _, sim = run(gcode, machine, job["stock"])
     assert [str(i) for i in issues] == []
     # everything left is one piece: parts hang on the skeleton by their tabs, no scrap is cut free

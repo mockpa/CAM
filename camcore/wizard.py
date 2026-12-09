@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Callable
 
 from .body import Body, jaw_reach
-from .check import DEFAULT_MACHINE, check
+from .check import default_machine, check
 from .job import build_model
 
 DEFAULT_LIBRARY = Path(__file__).resolve().parent.parent / "examples" / "tools.json"
@@ -339,6 +339,14 @@ def write_job(s: Session, out: Path, library_path: Path, machine_path: Path | No
     return job_path
 
 
+def no_a_axis(mdata: dict, machine_path) -> str | None:
+    """Why the machine cannot take a rotary job (None if it can)."""
+    if mdata.get("has_a", True):
+        return None
+    return (f"the machine {machine_path} has no A axis (\"has_a\": false), so it cannot cut rotary jobs; "
+            "--machine machine/printnc_provisional.json tries the job on the planned machine")
+
+
 def run(args, input_fn=input, log=print) -> int:
     from .stl import load_stl
 
@@ -346,7 +354,9 @@ def run(args, input_fn=input, log=print) -> int:
     out = Path(args.out_dir)
     library_path = Path(args.tools) if args.tools else DEFAULT_LIBRARY
     machine_path = Path(args.machine) if args.machine else None
-    mdata = json.loads((machine_path or DEFAULT_MACHINE).read_text())
+    mdata = json.loads((machine_path or default_machine()).read_text())
+    if no_a_axis(mdata, machine_path or default_machine()):
+        raise WizardError(no_a_axis(mdata, machine_path or default_machine()))
     lib = json.loads(library_path.read_text())
     ask = Asker(args.yes, input_fn, log)
 
@@ -354,7 +364,7 @@ def run(args, input_fn=input, log=print) -> int:
     ext = raw.bounds[1] - raw.bounds[0]
     log(f"model {stl}: {len(raw.faces)} triangles, {ext[0]:.1f} x {ext[1]:.1f} x {ext[2]:.1f} mm (X x Y x Z)"
         + ("" if raw.is_watertight else "  (not watertight: check the result in the viewer)"))
-    log(f"tool library {library_path}, machine {machine_path or DEFAULT_MACHINE}")
+    log(f"tool library {library_path}, machine {machine_path or default_machine()}")
 
     s = Session(stl, raw, lib, mdata, library_path)
     for q in QUESTIONS:
@@ -389,7 +399,7 @@ def main(argv=None, input_fn=input) -> int:
     ap.add_argument("model", help="STL file (mm)")
     ap.add_argument("-o", "--out-dir", default="out", help="output folder for the job, program and viewer")
     ap.add_argument("--tools", help=f"tool library (default: {DEFAULT_LIBRARY})")
-    ap.add_argument("--machine", help="machine JSON (default: machine/printnc_provisional.json)")
+    ap.add_argument("--machine", help="machine JSON (default: machine/printnc_fraese.json, or $CAMCORE_MACHINE)")
     ap.add_argument("-y", "--yes", action="store_true", help="take the suggested answer for every question not given")
     ap.add_argument("--axis", help="model axis that goes on the rotary axis: x, y or z (default: the longest)")
     ap.add_argument("--flip", action="store_true", help="turn the model end for end")

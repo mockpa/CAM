@@ -1,0 +1,20 @@
+# postgui.hal – wird nach dem Start der Oberfläche geladen
+
+# Status-Panel (status.xml): vorhandene Signale auf die LEDs legen
+net x-home        => pyvcp.x-home-led
+net y1-home       => pyvcp.y1-home-led
+net y2-home       => pyvcp.y2-home-led
+net z-home        => pyvcp.z-home-led
+net estop-ok      => pyvcp.estop-ok-led
+net drives-ok     => pyvcp.drives-ok-led
+net tlo-ok        => pyvcp.tlo-ok-led
+net estop-all     => pyvcp.estop-all-led
+net tlo-messen    => pyvcp.tlo-messen-led
+net kantentaster  => pyvcp.kantentaster-led
+net probe-in      => pyvcp.probe-in-led
+
+# Knopf „Touch off Z“ → MDI_COMMAND 00 aus [HALUI] (o<touchoff> call)
+net touchoff-btn  pyvcp.touchoff => halui.mdi-command-00
+
+# Knopf „Set X/Y zero“ → MDI_COMMAND 01 aus [HALUI] (G10 L20 P1 X0 Y0)
+net xy-zero-btn   pyvcp.xy-zero => halui.mdi-command-01

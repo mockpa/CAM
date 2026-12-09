@@ -76,10 +76,10 @@ def inlay_op(job: dict, part: str) -> dict:
 
 def machine_for(job: dict, base: Path, machine_path=None):
     """The verify machine for a job: --machine, else the job's "machine", else the default profile."""
-    from .check import DEFAULT_MACHINE, job_library
+    from .check import default_machine, job_library
     from .verify import Machine, machine_from_library
     if machine_path is None:
-        machine_path = base / job["machine"] if "machine" in job else DEFAULT_MACHINE
+        machine_path = base / job["machine"] if "machine" in job else default_machine()
     return machine_from_library(Machine.load(Path(machine_path)), job_library(job, base))
 
 
@@ -200,7 +200,7 @@ def main(argv=None):
     ap.add_argument("pocket_job")
     ap.add_argument("plug_job")
     ap.add_argument("--machine", help="machine JSON (default: the plug job's \"machine\", else "
-                                      "machine/printnc_provisional.json)")
+                                      "machine/printnc_fraese.json, or $CAMCORE_MACHINE)")
     args = ap.parse_args(argv)
     result = fit(args.pocket_job, args.plug_job, args.machine)
     for line in result.lines():

@@ -1,0 +1,39 @@
+(touchoff.ngc – Werkstück-Z mit dem Längensensor antasten)
+(Aufruf: MDI "o<touchoff> call" oder Knopf "Touch off Z" im Status-Panel)
+(Ablauf: Sensor auf das Werkstück legen, Werkzeug 5–10 mm darüber stellen,)
+(Spindel aus. Setzt Z0 des AKTIVEN Koordinatensystems [G54 …] auf die)
+(Werkstückoberfläche. Werte in printnc.ini, Abschnitt [TOUCHOFF].)
+o<touchoff> sub
+
+#<hoehe>  = #<_ini[TOUCHOFF]SENSOR_HEIGHT>
+#<weg>    = #<_ini[TOUCHOFF]SEARCH_DIST>
+#<f_such> = #<_ini[TOUCHOFF]SEARCH_FEED>
+#<f_fein> = #<_ini[TOUCHOFF]LATCH_FEED>
+
+o100 if [#<hoehe> LE 0]
+  (abort, SENSOR_HEIGHT in printnc.ini [TOUCHOFF] nicht gesetzt - erst einmessen)
+o100 endif
+o110 if [#<_spindle_on> NE 0]
+  (abort, Spindel laeuft - erst ausschalten)
+o110 endif
+
+M70                         (Modalzustand sichern: G90/G91, Vorschub …)
+G21 G91
+
+(schnell antasten – G38.2 bricht mit Fehler ab, wenn nichts berührt wird)
+G38.2 Z-#<weg> F#<f_such>
+G0 Z2
+(langsam antasten für die Genauigkeit)
+G38.2 Z-3 F#<f_fein>
+
+(Schaltpunkt #5063 soll Z = Sensorhöhe sein; Überlauf beim Abbremsen)
+(wird über die Differenz zur aktuellen Position berücksichtigt)
+G90
+G10 L20 P0 Z[#<hoehe> + #<_z> - #5063]
+
+G91 G0 Z5                   (freifahren)
+M72                         (Modalzustand wiederherstellen)
+(msg, Z0 gesetzt auf Werkstueckoberflaeche)
+
+o<touchoff> endsub
+M2

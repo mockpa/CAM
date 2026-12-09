@@ -343,7 +343,17 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(which + "FAILED: see the report")
 
     def wizard(self):
+        import json
+
+        from ..check import default_machine
+        from ..wizard import no_a_axis
         from .wizard_dialog import WizardDialog
+        mpath = self._machine_path() or default_machine()
+        why = no_a_axis(json.loads(mpath.read_text()), mpath)
+        if why:
+            QMessageBox.warning(self, "Rotary wizard", "The " + why.split(";")[0][4:] + ". Set the job's machine "
+                                "to machine/printnc_provisional.json to try it on the planned machine.")
+            return
         if not self._discard_ok():
             return
         stl, _ = QFileDialog.getOpenFileName(self, "Rotary wizard: STL model", str(self.project.base), "STL (*.stl)")

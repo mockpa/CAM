@@ -14,7 +14,7 @@ from camcore.relief.relief3d import Relief3D, ReliefError
 from camcore.tools import Tool
 from camcore.verify import Machine, machine_from_library, run
 from camcore.post import job_post
-from camcore.check import DEFAULT_MACHINE, job_library
+from camcore.check import PROVISIONAL_MACHINE, job_library
 from test_surface3d import feed_points, worst_depth
 
 EX = Path(__file__).parent.parent / "examples"
@@ -134,7 +134,7 @@ def test_small_relief_machines_clean(tmp_path):
     job, base = load_job(path)
     paths = run_job(job, base)
     gcode = job_post(job).emit(paths)
-    machine = machine_from_library(Machine.load(DEFAULT_MACHINE), job_library(job, base))
+    machine = machine_from_library(Machine.load(PROVISIONAL_MACHINE), job_library(job, base))
     issues, _, _ = run(gcode, machine, job["stock"])
     assert [str(i) for i in issues] == []
     mesh = trimesh.load(tmp_path / "small.stl")

@@ -1,0 +1,177 @@
+# printnc.hal – PrintNC-Fräse, Mesa 7c81 (hm2_rpspi, 7c81_5abobx2d), LinuxCNC 2.9
+# Joints: X (0), Y1 (1), Y2 (2), Z (3), A (4). Belegung siehe printnc.ini / README.md.
+#
+# POLARITÄT (gemessen 16.11.2026, HLTNC mit 24 V versorgt):
+#   Klemme gegen 0 V geschaltet = FALSE, offen = TRUE.
+# Ohne 24-V-Versorgung der HLTNC lesen alle Eingänge dauernd TRUE!
+# Jeder Eingang wird GENAU EINMAL auf ein Signal gelegt (Abschnitt „Eingänge“).
+# Prüfen in AXIS: Maschine → HAL-Konfiguration anzeigen → Watch.
+
+# ─── Treiber laden ──────────────────────────────────────────────────────────
+loadrt [KINS]KINEMATICS
+loadrt [EMCMOT]EMCMOT servo_period_nsec=[EMCMOT]SERVO_PERIOD num_joints=[KINS]JOINTS
+loadrt hostmot2
+loadrt [HOSTMOT2](DRIVER) config=[HOSTMOT2](CONFIG)
+loadrt and2 count=2
+loadrt or2  count=1
+
+addf hm2_7c81.0.read          servo-thread
+addf motion-command-handler   servo-thread
+addf motion-controller        servo-thread
+addf and2.0                   servo-thread
+addf and2.1                   servo-thread
+addf or2.0                    servo-thread
+addf hm2_7c81.0.write         servo-thread
+
+# ─── Stepgens ───────────────────────────────────────────────────────────────
+# X – joint 0 – stepgen 00 – HLTNC1 Kanal X
+setp hm2_7c81.0.stepgen.00.step_type      0
+setp hm2_7c81.0.stepgen.00.position-scale [JOINT_0]SCALE
+setp hm2_7c81.0.stepgen.00.maxvel         [JOINT_0]STEPGEN_MAXVEL
+setp hm2_7c81.0.stepgen.00.maxaccel       [JOINT_0]STEPGEN_MAXACCEL
+setp hm2_7c81.0.stepgen.00.steplen        [JOINT_0]STEPLEN
+setp hm2_7c81.0.stepgen.00.stepspace      [JOINT_0]STEPSPACE
+setp hm2_7c81.0.stepgen.00.dirsetup       [JOINT_0]DIRSETUP
+setp hm2_7c81.0.stepgen.00.dirhold        [JOINT_0]DIRHOLD
+net x-pos-cmd   joint.0.motor-pos-cmd  => hm2_7c81.0.stepgen.00.position-cmd
+net x-pos-fb    joint.0.motor-pos-fb   <= hm2_7c81.0.stepgen.00.position-fb
+net x-enable    joint.0.amp-enable-out => hm2_7c81.0.stepgen.00.enable
+
+# Y1 – joint 1 – stepgen 01 – HLTNC1 Kanal Y
+setp hm2_7c81.0.stepgen.01.step_type      0
+setp hm2_7c81.0.stepgen.01.position-scale [JOINT_1]SCALE
+setp hm2_7c81.0.stepgen.01.maxvel         [JOINT_1]STEPGEN_MAXVEL
+setp hm2_7c81.0.stepgen.01.maxaccel       [JOINT_1]STEPGEN_MAXACCEL
+setp hm2_7c81.0.stepgen.01.steplen        [JOINT_1]STEPLEN
+setp hm2_7c81.0.stepgen.01.stepspace      [JOINT_1]STEPSPACE
+setp hm2_7c81.0.stepgen.01.dirsetup       [JOINT_1]DIRSETUP
+setp hm2_7c81.0.stepgen.01.dirhold        [JOINT_1]DIRHOLD
+net y1-pos-cmd  joint.1.motor-pos-cmd  => hm2_7c81.0.stepgen.01.position-cmd
+net y1-pos-fb   joint.1.motor-pos-fb   <= hm2_7c81.0.stepgen.01.position-fb
+net y1-enable   joint.1.amp-enable-out => hm2_7c81.0.stepgen.01.enable
+
+# Y2 – joint 2 – stepgen 02 – HLTNC1 Kanal Z
+setp hm2_7c81.0.stepgen.02.step_type      0
+setp hm2_7c81.0.stepgen.02.position-scale [JOINT_2]SCALE
+setp hm2_7c81.0.stepgen.02.maxvel         [JOINT_2]STEPGEN_MAXVEL
+setp hm2_7c81.0.stepgen.02.maxaccel       [JOINT_2]STEPGEN_MAXACCEL
+setp hm2_7c81.0.stepgen.02.steplen        [JOINT_2]STEPLEN
+setp hm2_7c81.0.stepgen.02.stepspace      [JOINT_2]STEPSPACE
+setp hm2_7c81.0.stepgen.02.dirsetup       [JOINT_2]DIRSETUP
+setp hm2_7c81.0.stepgen.02.dirhold        [JOINT_2]DIRHOLD
+net y2-pos-cmd  joint.2.motor-pos-cmd  => hm2_7c81.0.stepgen.02.position-cmd
+net y2-pos-fb   joint.2.motor-pos-fb   <= hm2_7c81.0.stepgen.02.position-fb
+net y2-enable   joint.2.amp-enable-out => hm2_7c81.0.stepgen.02.enable
+
+# Z – joint 3 – stepgen 03 – HLTNC1 Kanal A
+setp hm2_7c81.0.stepgen.03.step_type      0
+setp hm2_7c81.0.stepgen.03.position-scale [JOINT_3]SCALE
+setp hm2_7c81.0.stepgen.03.maxvel         [JOINT_3]STEPGEN_MAXVEL
+setp hm2_7c81.0.stepgen.03.maxaccel       [JOINT_3]STEPGEN_MAXACCEL
+setp hm2_7c81.0.stepgen.03.steplen        [JOINT_3]STEPLEN
+setp hm2_7c81.0.stepgen.03.stepspace      [JOINT_3]STEPSPACE
+setp hm2_7c81.0.stepgen.03.dirsetup       [JOINT_3]DIRSETUP
+setp hm2_7c81.0.stepgen.03.dirhold        [JOINT_3]DIRHOLD
+net z-pos-cmd   joint.3.motor-pos-cmd  => hm2_7c81.0.stepgen.03.position-cmd
+net z-pos-fb    joint.3.motor-pos-fb   <= hm2_7c81.0.stepgen.03.position-fb
+net z-enable    joint.3.amp-enable-out => hm2_7c81.0.stepgen.03.enable
+
+# A – joint 4 – stepgen 04 – HLTNC2 Kanal X
+setp hm2_7c81.0.stepgen.04.step_type      0
+setp hm2_7c81.0.stepgen.04.position-scale [JOINT_4]SCALE
+setp hm2_7c81.0.stepgen.04.maxvel         [JOINT_4]STEPGEN_MAXVEL
+setp hm2_7c81.0.stepgen.04.maxaccel       [JOINT_4]STEPGEN_MAXACCEL
+setp hm2_7c81.0.stepgen.04.steplen        [JOINT_4]STEPLEN
+setp hm2_7c81.0.stepgen.04.stepspace      [JOINT_4]STEPSPACE
+setp hm2_7c81.0.stepgen.04.dirsetup       [JOINT_4]DIRSETUP
+setp hm2_7c81.0.stepgen.04.dirhold        [JOINT_4]DIRHOLD
+net a-pos-cmd   joint.4.motor-pos-cmd  => hm2_7c81.0.stepgen.04.position-cmd
+net a-pos-fb    joint.4.motor-pos-fb   <= hm2_7c81.0.stepgen.04.position-fb
+net a-enable    joint.4.amp-enable-out => hm2_7c81.0.stepgen.04.enable
+
+# ─── Treiber-Freigabe (CL57Y MF) ────────────────────────────────────────────
+# OFFEN: Bei 5abobx2d hängt stepgen.enable an keinem DB25-Pin. MF− der CL57Y
+# bleibt deshalb frei (MF bestromt = Motor stromlos). Erst wenn gemessen ist,
+# welcher DB25-Pin die EN-Klemmen der HLTNC treibt (Kandidaten DB25-14/16/17
+# = gpio 001/005/007 an P1, 020/024/026 an P2), den passenden Block aktivieren.
+# Polarität prüfen: MF aktiv = Motor FREI, also ggf. invert_output 1.
+#setp hm2_7c81.0.gpio.007.is_output 1
+#setp hm2_7c81.0.gpio.007.invert_output 0
+#net machine-on  motion.motion-enabled => hm2_7c81.0.gpio.007.out
+
+# ─── Eingänge (hier Polarität einstellen) ───────────────────────────────────
+#  Board    Klemme  DB25  7c81-IO   Funktion
+#  HLTNC 1  P10     10    gpio.013  Endschalter Y1 (links)   ┐ verdrahtet anders als
+#  HLTNC 1  P11     11    gpio.014  Endschalter Y2 (rechts)  │ geplant (X/Y1/Y2),
+#  HLTNC 1  P12     12    gpio.015  Endschalter X            ┘ festgestellt 16.11.
+#  HLTNC 1  P13     13    gpio.016  Endschalter Z
+#  HLTNC 1  P15     15    gpio.003  Kantentaster
+#  HLTNC 2  P10     10    gpio.032  Not-Aus-Meldung (gedrückt = 0 V)
+#  HLTNC 2  P11     11    gpio.033  Längensensor „Messen“ (NC)
+#  HLTNC 2  P12     12    gpio.034  CL57Y-Alarmkette (in Reihe)
+#  HLTNC 2  P13     13    gpio.035  Längensensor „Überlauf“ (NC)
+#  HLTNC 2  P15     15    gpio.022  Reserve (ATC-Lichtschranke)
+#
+# Soll-Zustand je Signal (TRUE = …):
+#   home-*        Schalter betätigt
+#   kantentaster  Taster berührt
+#   estop-ok      Not-Aus NICHT gedrückt
+#   drives-ok     alle CL57Y ohne Alarm
+#   tlo-messen    Längensensor angetippt   (NC: öffnet → TRUE, also .in)
+#   tlo-ok        Längensensor nicht durchgedrückt (NC: öffnet bei Überlauf → .in_not)
+#   kantentaster  schließt bei Berührung gegen 0 V (u) → .in_not
+#   drives-ok     (u) Logik der ALM-Kette noch nicht geprüft
+net x-home        <= hm2_7c81.0.gpio.015.in
+net y1-home       <= hm2_7c81.0.gpio.013.in
+net y2-home       <= hm2_7c81.0.gpio.014.in
+net z-home        <= hm2_7c81.0.gpio.016.in
+net kantentaster  <= hm2_7c81.0.gpio.003.in_not
+net estop-ok      <= hm2_7c81.0.gpio.032.in
+net tlo-messen    <= hm2_7c81.0.gpio.033.in
+net drives-ok     <= hm2_7c81.0.gpio.034.in
+net tlo-ok        <= hm2_7c81.0.gpio.035.in_not
+net atc-sensor    <= hm2_7c81.0.gpio.022.in
+
+# ─── Referenzschalter ───────────────────────────────────────────────────────
+# Nur als Home-Schalter. Als Endlagen (neg-/pos-lim-sw-in) erst verbinden,
+# wenn die Polarität stimmt – sonst blockiert LinuxCNC jede Bewegung.
+net x-home   => joint.0.home-sw-in
+net y1-home  => joint.1.home-sw-in
+net y2-home  => joint.2.home-sw-in
+net z-home   => joint.3.home-sw-in
+
+# ─── Antasten ───────────────────────────────────────────────────────────────
+# Kantentaster ODER Längensensor → motion.probe-input
+net kantentaster  => or2.0.in0
+net tlo-messen    => or2.0.in1
+net probe-in      or2.0.out => motion.probe-input
+
+# ─── Not-Aus-Kette ──────────────────────────────────────────────────────────
+# Maschine nur freigegeben, wenn Not-Aus ok UND Treiber ok UND Längensensor
+# nicht im Überlauf. Der eigentliche Not-Aus bleibt hart verdrahtet (Schütz).
+net estop-ok   => and2.0.in0
+net drives-ok  => and2.0.in1
+net estop-a    and2.0.out => and2.1.in0
+net tlo-ok     => and2.1.in1
+net estop-all  and2.1.out => iocontrol.0.emc-enable-in
+# Nur für Tests ohne verdrahtete Not-Aus-Kette: die fünf Zeilen oben
+# auskommentieren und stattdessen:
+#setp iocontrol.0.emc-enable-in 1
+
+# ─── Spindel: YL42 per RS485 (USB-Stick, /dev/ttyACM0) ──────────────────────
+loadusr -Wn yl42_vfd python3 yl42_vfd.py
+net spindle-speed-cmd  spindle.0.speed-out  => yl42_vfd.speed-rpm
+net spindle-fwd        spindle.0.forward    => yl42_vfd.run-fwd
+net spindle-rev        spindle.0.reverse    => yl42_vfd.run-rev
+# Spindel noch nicht verdrahtet (06.12.): von Hand einschalten. at-speed fest TRUE,
+# sonst wartet jedes M3 ewig auf yl42_vfd.at-speed. Wenn RS485 läuft: Zeile
+# "net spindle-at-speed" wieder aktivieren und die setp-Zeile löschen.
+#net spindle-at-speed   yl42_vfd.at-speed    => spindle.0.at-speed
+setp spindle.0.at-speed 1
+
+# ─── Werkzeugwechsel (manuell, bis der ATC-Remap getestet ist) ──────────────
+loadusr -W hal_manualtoolchange
+net tool-change      iocontrol.0.tool-change      => hal_manualtoolchange.change
+net tool-changed     iocontrol.0.tool-changed     <= hal_manualtoolchange.changed
+net tool-number      iocontrol.0.tool-prep-number => hal_manualtoolchange.number
+net tool-prep-loop   iocontrol.0.tool-prepare     => iocontrol.0.tool-prepared

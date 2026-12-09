@@ -13,7 +13,7 @@ from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QScrollArea, QVBoxLayout, QWidget)
 
-from ..check import DEFAULT_MACHINE
+from ..check import default_machine
 from ..relief.cli import QUESTIONS, Session, design, field_of
 from ..relief.preview import shaded
 from ..wizard import DEFAULT_LIBRARY, WizardError
@@ -37,7 +37,7 @@ class ReliefDialog(QDialog):
         self.library_path = Path(library_path or DEFAULT_LIBRARY)
         self.machine_path = Path(machine_path) if machine_path else None
         lib = json.loads(self.library_path.read_text())
-        mdata = json.loads((self.machine_path or DEFAULT_MACHINE).read_text())
+        mdata = json.loads((self.machine_path or default_machine()).read_text())
         self.session = Session(source, lib, mdata, self.library_path)
         self.jobs: list[Path] | None = None
         self._shown = None
@@ -45,7 +45,7 @@ class ReliefDialog(QDialog):
         top = QHBoxLayout(self)
         left = QVBoxLayout()
         left.addWidget(QLabel(f"{Path(source).name}<br>tool library {self.library_path}<br>"
-                              f"machine {self.machine_path or DEFAULT_MACHINE}"))
+                              f"machine {self.machine_path or default_machine()}"))
         form = QFormLayout()
         self.rows = []                  # [question, widget, message, picked by the user, label]
         for q in QUESTIONS:

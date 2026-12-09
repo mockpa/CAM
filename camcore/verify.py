@@ -12,6 +12,7 @@ Checks
 - tool numbers missing from the machine's tool table, the
   controller's tool.tbl, or without an ATC pocket          -> error
 - spindle started with the touch probe loaded               -> error
+- S outside the machine's "spindle_rpm" range               -> error
 - cutting without a tool or without G43 length offset       -> error / warning
 - A-axis moves on a machine without one, G93 moves without F -> error
 - Z moving down at the start or after a tool change before X and Y are set
@@ -110,6 +111,7 @@ class Machine:
     probe_tool: int | None = None                   # touch probe: may be loaded, never with the spindle on
     table_numbers: set | None = None                # tool numbers in the controller's real tool.tbl
     body: Body | None = None                        # machine body for collision checks
+    spindle_rpm: tuple | None = None                # (min, max) rpm the spindle runs at; LinuxCNC clamps S
 
     def offset_for(self, stock_spec: dict | None) -> dict:
         """The work offset a job runs with: the machine's, except that a rotary job
@@ -130,7 +132,8 @@ class Machine:
         return Machine(d.get("travel", Machine().travel), d.get("work_offset", Machine().work_offset),
                        d.get("has_a", True), d.get("rapid_rate", 5000.0), tools,
                        d.get("atc_pockets"), d.get("probe_tool"), table,
-                       Body(d["body"]) if d.get("body") else None)
+                       Body(d["body"]) if d.get("body") else None,
+                       tuple(d["spindle_rpm"]) if d.get("spindle_rpm") else None)
 
 
 def read_tool_table(path) -> set:
@@ -460,6 +463,7 @@ def run(text: str, machine: Machine, stock_spec: dict | None, res: float = 0.5, 
     tool, prepped, offset_on, spindle, inverse_time = 0, None, False, False, False
     motion_mode = None
     feed = 1000.0
+    rpm = 0.0
     rotary = stock is not None and stock.rotary
     warned = set()
     wo = machine.offset_for(stock_spec)
@@ -675,6 +679,13 @@ def run(text: str, machine: Machine, stock_spec: dict | None, res: float = 0.5, 
             offset_on = True
         if 49 in gs:
             offset_on = False
+        if "S" in w:
+            rpm = w["S"][0]
+        if 3 in ms or 4 in ms or ("S" in w and spindle):
+            if machine.spindle_rpm and not machine.spindle_rpm[0] <= rpm <= machine.spindle_rpm[1]:
+                lo, hi = machine.spindle_rpm
+                issues.append(Issue("error", n, f"S{rpm:g}: the spindle runs at {lo:g}..{hi:g} rpm only "
+                                                "(LinuxCNC would clamp it; feeds per tooth would be off)"))
         if 3 in ms or 4 in ms:
             spindle = True
             if machine.probe_tool is not None and tool == machine.probe_tool:

@@ -238,7 +238,7 @@ class Design:
 
 def plan_boards(F: HeightField, ls: LamellaSettings, st: SheetSettings, library_path, machine_path=None) -> Design:
     """Lamellas laid out on boards, after every check that needs no toolpath."""
-    from ..check import DEFAULT_MACHINE
+    from ..check import default_machine
 
     lib = json.loads(Path(library_path).read_text())
     if st.tool not in lib:
@@ -249,7 +249,7 @@ def plan_boards(F: HeightField, ls: LamellaSettings, st: SheetSettings, library_
     depth = ls.thickness + st.overcut
     if tool.get("flute_length") is not None and depth > tool["flute_length"]:
         raise SheetError(f"the cut is {depth:g} mm deep but {st.tool}'s flutes are only {tool['flute_length']:g} mm long")
-    mpath = Path(machine_path) if machine_path is not None else DEFAULT_MACHINE
+    mpath = Path(machine_path) if machine_path is not None else default_machine()
     check_sheet(st, ls.thickness, json.loads(mpath.read_text()))
     parts = lamellas(F, ls)
     if not parts:

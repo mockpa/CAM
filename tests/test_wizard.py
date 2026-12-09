@@ -32,10 +32,10 @@ def scripted(answers):
 
 def verify_job(job_path):
     job, base = load_job(job_path)
-    from camcore.check import DEFAULT_MACHINE, job_library
+    from camcore.check import PROVISIONAL_MACHINE, job_library
     from camcore.post import job_post
     gcode = job_post(job).emit(run_job(job, base))
-    machine = machine_from_library(Machine.load(DEFAULT_MACHINE), job_library(job, base))
+    machine = machine_from_library(Machine.load(PROVISIONAL_MACHINE), job_library(job, base))
     issues, motions, _ = run(gcode, machine, job["stock"])
     return issues, motions
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel,
                                QLineEdit, QVBoxLayout)
 
-from ..check import DEFAULT_MACHINE
+from ..check import default_machine
 from ..wizard import DEFAULT_LIBRARY, QUESTIONS, Session, WizardError, write_job
 
 
@@ -25,7 +25,7 @@ class WizardDialog(QDialog):
         self.machine_path = Path(machine_path) if machine_path else None
         raw = load_stl(stl)
         lib = json.loads(self.library_path.read_text())
-        mdata = json.loads((self.machine_path or DEFAULT_MACHINE).read_text())
+        mdata = json.loads((self.machine_path or default_machine()).read_text())
         self.session = Session(stl, raw, lib, mdata, self.library_path)
         self.job_path = None
 
@@ -34,7 +34,7 @@ class WizardDialog(QDialog):
         v.addWidget(QLabel(f"{Path(stl).name}: {len(raw.faces)} triangles, "
                            f"{ext[0]:.1f} x {ext[1]:.1f} x {ext[2]:.1f} mm"
                            + ("" if raw.is_watertight else " (not watertight: check the result in the viewer)")
-                           + f"<br>tool library {self.library_path}<br>machine {self.machine_path or DEFAULT_MACHINE}"))
+                           + f"<br>tool library {self.library_path}<br>machine {self.machine_path or default_machine()}"))
         form = QFormLayout()
         self.rows = []                  # [question, widget, message, picked by the user, label]
         for q in QUESTIONS:

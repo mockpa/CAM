@@ -1,0 +1,21 @@
+{
+  "_comment": "Imported from the LinuxCNC config of PrintNC-Fraese by `camcore machine import`. Re-run the import after changing the INI or G54; it keeps the keys it does not write (add a measured \"body\" by hand).",
+  "travel": {
+    "x": [0, 1020.8],
+    "y": [0, 1020.4],
+    "z": [-188, 0]
+  },
+  "work_offset": {"x": 63.298172, "y": 22.148898, "z": -167.771947},
+  "has_a": false,
+  "rapid_rate": 4500,
+  "tool_change": "manual",
+  "tool_table": null,
+  "spindle_rpm": [6000, 24000],
+  "stock": {
+    "type": "box",
+    "x": [0, 160],
+    "y": [0, 90],
+    "z": [-18, 0]
+  },
+  "sim": {"ini": "printnc_fraese_sim.ini"}
+}

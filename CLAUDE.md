@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # camcore
 
 CAM software for a LinuxCNC router/mill with an automatic tool changer and a 4th (A) rotary axis.
-Modes: 2.5D, V-carve, wrapped rotary, rotary from STL, rotary wizard, indexed 3+1, desktop app, 3-axis 3D, medial-axis V-carve, adaptive pocket clearing, machine body check + vismach model, inlays, relief designs (lamellas, 3D relief, pins) (done). Guide step 12 is complete; next are the real machine's config import and first cuts once the PrintNC stands.
+Modes: 2.5D, V-carve, wrapped rotary, rotary from STL, rotary wizard, indexed 3+1, desktop app, 3-axis 3D, medial-axis V-carve, adaptive pocket clearing, machine body check + vismach model, inlays, relief designs (lamellas, 3D relief, pins) (done). Guide step 12 is complete, and the real machine's config is imported (step 4, done late); next are first cuts on the PrintNC, its A axis and its measured body.
 The full roadmap is in `docs/dev/PLAN.md`. The step-by-step build plan is in `docs/dev/IMPLEMENTATION_GUIDE.md`. Work one guide step per session.
 
 ## Commands
@@ -21,6 +21,7 @@ The full roadmap is in `docs/dev/PLAN.md`. The step-by-step build plan is in `do
 - Dry run + 3D viewer: `camcore-verify out/sign.ngc --machine examples/machine.json --tools examples/tools.json --view out/sign_view.html`
 - Rotary dry run: add `--stock examples/stock_cylinder.json`
 - Tool table for the sim: `python -m camcore.tooltable examples/tools.json sim/config/tool.tbl`
+- Import the real LinuxCNC config: `camcore machine import machine/printnc-fraese/printnc.ini -o machine/printnc_fraese` (after copying the config from the machine; `--a` once the A axis is commissioned)
 - LinuxCNC sim: `cd sim && docker build -t camcore-sim . && docker run --rm -v "$PWD/../out:/work" camcore-sim check /work/sign.ngc` (exit 0 = LinuxCNC ran it all; at the INI's real speed limits, so about 1 min per example; `camcore check` raises them for its sim, see `check.fast_sim_ini`). Verified with LinuxCNC 2.9.4, see `sim/README.md`.
 - Sim GUI: `docker run --rm -p 6080:6080 -v "$PWD/out:/work" camcore-sim gui /work/wrap.ngc`, then open http://localhost:6080/vnc.html. On a `camcore check` output folder it also shows the vismach machine model from `NAME_scene.json`
 
@@ -52,7 +53,7 @@ Pipeline: JSON job → `job.run_job` → list of `Toolpath` (IR) → `post.get_p
 - `camcore/viewer.py` + `viewer_template.html`: self-contained HTML player (vendored three.js r128 in `camcore/vendor/`, shipped as package data).
 - `sim/`: Docker image with Debian trixie's `linuxcnc-uspace` (2.9.4, non-setuid `rtapi_app`), XYZA sim config in `sim/config/`, headless `run_check.py`. `entrypoint.sh` picks up `/work/tool.tbl`, `/work/machine.ini` and `/work/machine.var` (G54) if they are mounted.
 
-- `machine/`: provisional profile of the target machine (PrintNC V4 Metalcutter, still being built): verify JSON plus a matching sim INI and G54 `.var`. Keep the three in sync; `examples/machine.json` stays the small fixture the tests use. See `machine/README.md`.
+- `machine/`: `printnc-fraese/` is a verbatim copy of the real LinuxCNC config (excluded from the SPDX test); `camcore/machine_import.py` (`camcore machine import INI -o machine/printnc_fraese`) writes `printnc_fraese.json` / `_sim.ini` / `_sim.var` from it (travel, speeds, G54 from the `.var`, `tool_change` from the HAL/REMAP, `spindle_rpm`; A only with `--a`; keys it does not write, like a hand-added `body`, survive a re-import). That profile is `check.DEFAULT_MACHINE` (`default_machine()`: `$CAMCORE_MACHINE` overrides). `printnc_provisional.*` is the planned machine (ATC, A axis, body): the rotary examples name it and `tests/conftest.py` makes it every test's default; `tests/test_machine_import.py` covers the real profile and fails if the committed import is stale. `examples/machine.json` stays the small fixture some tests use. See `machine/README.md`.
 
 ## Conventions
 - Units: mm and degrees everywhere internally.

@@ -174,7 +174,7 @@ Step-by-step walkthroughs with screenshots: [tutorials](docs/tutorials/README.md
 
 ## Check a job (the only way to get a program for the machine)
 ```bash
-camcore check examples/sign_job.json            # writes out/sign.ngc, out/sign_view.html, out/sign_report.txt
+camcore check examples/sign_job.json            # writes out/sign_1_T1.ngc .. sign_3_T1.ngc (one per tool), the viewer and report
 camcore check examples/sign_job.json --no-sim   # quick iteration, skips the LinuxCNC sim
 ```
 `camcore check` generates the G-code, dry-runs it with `camcore-verify` against the machine JSON and the job's
@@ -182,8 +182,9 @@ camcore check examples/sign_job.json --no-sim   # quick iteration, skips the Lin
 then writes the `.ngc`. If anything fails, the output folder gets only `NAME_report.txt`, and an older `NAME.ngc` /
 viewer from a previous run is deleted. Only take programs from the output folder of `camcore check`.
 
-- Machine: `--machine`, else the job's `"machine"` key (relative to the job file), else
-  `machine/printnc_provisional.json`. The machine JSON's `"sim": {"ini": ...}` names the sim INI; the sim's G54
+- Machine: `--machine`, else the job's `"machine"` key (relative to the job file), else `$CAMCORE_MACHINE`, else
+  `machine/printnc_fraese.json`, the real machine imported from its LinuxCNC config (`camcore machine import`, see
+  `machine/README.md`; manual tool changes, so a job with several tools becomes one program per tool). The machine JSON's `"sim": {"ini": ...}` names the sim INI; the sim's G54
   offset and tool table are generated from the machine JSON and the job's tool library.
 - Jobs need a `"stock"`: `{"type": "box", "x": [..], "y": [..], "z": [..]}` or
   `{"type": "cylinder", "diameter": D, "x": [..]}`.

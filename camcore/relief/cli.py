@@ -26,7 +26,7 @@ from typing import Callable
 
 import numpy as np
 
-from ..check import DEFAULT_MACHINE, check
+from ..check import default_machine, check
 from ..wizard import DEFAULT_LIBRARY, Asker, WizardError, choice, fmt, number, yes_no
 from . import heightfield as hf
 from .lamella import LamellaSettings
@@ -302,11 +302,11 @@ def run(args, input_fn=input, log=print) -> int:
     out = Path(args.out_dir)
     library_path = Path(args.tools) if args.tools else DEFAULT_LIBRARY
     machine_path = Path(args.machine) if args.machine else None
-    mdata = json.loads((machine_path or DEFAULT_MACHINE).read_text())
+    mdata = json.loads((machine_path or default_machine()).read_text())
     lib = json.loads(library_path.read_text())
     name = args.name or source.stem
     s = Session(source, lib, mdata, library_path)
-    log(f"input {source}, tool library {library_path}, machine {machine_path or DEFAULT_MACHINE}")
+    log(f"input {source}, tool library {library_path}, machine {machine_path or default_machine()}")
     ask_all(s, Asker(args.yes, input_fn, log), args, log)
     try:
         jobs = design(s, out, name, library_path, machine_path)
@@ -333,7 +333,7 @@ def main(argv=None, input_fn=input) -> int:
     ap.add_argument("-o", "--out-dir", default="out", help="output folder")
     ap.add_argument("--name", help="file name stem (default: the input's)")
     ap.add_argument("--tools", help=f"tool library (default: {DEFAULT_LIBRARY})")
-    ap.add_argument("--machine", help="machine JSON (default: machine/printnc_provisional.json)")
+    ap.add_argument("--machine", help="machine JSON (default: machine/printnc_fraese.json, or $CAMCORE_MACHINE)")
     ap.add_argument("-y", "--yes", action="store_true", help="take the suggested answer for every question not given")
     ap.add_argument("--no-sim", action="store_true", help="skip the LinuxCNC sim (quick look only)")
     ap.add_argument("--no-open", action="store_true", help="don't open the viewer")

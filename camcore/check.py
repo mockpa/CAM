@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,7 +27,15 @@ from .post import job_post
 from .tooltable import to_tbl
 from .verify import Machine, machine_from_library, run
 
-DEFAULT_MACHINE = Path(__file__).resolve().parent.parent / "machine" / "printnc_provisional.json"
+MACHINES = Path(__file__).resolve().parent.parent / "machine"
+DEFAULT_MACHINE = MACHINES / "printnc_fraese.json"           # imported from the real LinuxCNC config
+PROVISIONAL_MACHINE = MACHINES / "printnc_provisional.json"   # the planned machine: ATC, A axis
+
+
+def default_machine() -> Path:
+    """The machine JSON for jobs without "machine": $CAMCORE_MACHINE, else the real machine."""
+    env = os.environ.get("CAMCORE_MACHINE")
+    return Path(env) if env else DEFAULT_MACHINE
 SIM_IMAGE = "camcore-sim"
 SIM_TIMEOUT = 3 * 3600                        # s
 PROGRESS = re.compile(r"CAMCORE-PROGRESS line (\d+)\s*$")   # printed by sim/run_check.py every 2 s
@@ -190,7 +199,7 @@ def check(job_path, out_dir="out", machine_path=None, sim: bool = True, image: s
 
     job, base = load_job(job_path)
     if machine_path is None:
-        machine_path = base / job["machine"] if "machine" in job else DEFAULT_MACHINE
+        machine_path = base / job["machine"] if "machine" in job else default_machine()
     machine_path = Path(machine_path)
     mdata = json.loads(machine_path.read_text())
     lines.append(f"machine: {machine_path}")
@@ -335,7 +344,7 @@ def main(argv=None):
     ap.add_argument("job")
     ap.add_argument("-o", "--out-dir", default="out", help="output folder (default: out)")
     ap.add_argument("--machine", help="machine JSON (default: the job's \"machine\", else "
-                                      "machine/printnc_provisional.json)")
+                                      "machine/printnc_fraese.json, or $CAMCORE_MACHINE)")
     ap.add_argument("--no-sim", action="store_true", help="skip the LinuxCNC sim for a quick iteration")
     ap.add_argument("--sim-image", default=SIM_IMAGE, help=f"sim Docker image (default: {SIM_IMAGE})")
     args = ap.parse_args(argv)

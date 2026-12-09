@@ -1,4 +1,5 @@
 {
+  "machine": "../machine/printnc_provisional.json",
   "post": "linuxcnc",
   "tool_library": "tools.json",
   "stock": {"type": "cylinder", "diameter": 40, "x": [-30, 120], "chuck_hold": 15},

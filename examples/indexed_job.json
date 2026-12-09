@@ -1,4 +1,5 @@
 {
+  "machine": "../machine/printnc_provisional.json",
   "post": "linuxcnc",
   "tool_library": "tools.json",
   "material": "hardwood",

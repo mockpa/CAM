@@ -1,0 +1,65 @@
+<?xml version="1.0"?>
+<!-- status.xml – Eingangsanzeige für AXIS (PYVCP), Netze in postgui.hal -->
+<pyvcp>
+  <labelframe text="Limit switches  (lit = actuated)">
+    <font>("Helvetica",10)</font>
+    <table>
+      <tablesticky sticky="w"/>
+      <tablerow/>
+      <led><halpin>"x-home-led"</halpin><size>16</size><on_color>"yellow"</on_color><off_color>"gray35"</off_color></led>
+      <label><text>"X  (right)"</text><font>("Helvetica",10)</font></label>
+      <tablerow/>
+      <led><halpin>"y1-home-led"</halpin><size>16</size><on_color>"yellow"</on_color><off_color>"gray35"</off_color></led>
+      <label><text>"Y1 (back left)"</text><font>("Helvetica",10)</font></label>
+      <tablerow/>
+      <led><halpin>"y2-home-led"</halpin><size>16</size><on_color>"yellow"</on_color><off_color>"gray35"</off_color></led>
+      <label><text>"Y2 (back right)"</text><font>("Helvetica",10)</font></label>
+      <tablerow/>
+      <led><halpin>"z-home-led"</halpin><size>16</size><on_color>"yellow"</on_color><off_color>"gray35"</off_color></led>
+      <label><text>"Z  (top)"</text><font>("Helvetica",10)</font></label>
+    </table>
+  </labelframe>
+  <labelframe text="Safety  (green = OK)">
+    <font>("Helvetica",10)</font>
+    <table>
+      <tablesticky sticky="w"/>
+      <tablerow/>
+      <led><halpin>"estop-ok-led"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+      <label><text>"E-stop not pressed"</text><font>("Helvetica",10)</font></label>
+      <tablerow/>
+      <led><halpin>"drives-ok-led"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+      <label><text>"Drives OK (ALM chain, unchecked)"</text><font>("Helvetica",10)</font></label>
+      <tablerow/>
+      <led><halpin>"tlo-ok-led"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+      <label><text>"Length sensor not overtravel"</text><font>("Helvetica",10)</font></label>
+      <tablerow/>
+      <led><halpin>"estop-all-led"</halpin><size>16</size><on_color>"green"</on_color><off_color>"red"</off_color></led>
+      <label><text>"Machine enable"</text><font>("Helvetica",10)</font></label>
+    </table>
+  </labelframe>
+  <labelframe text="Probing  (lit = triggered)">
+    <font>("Helvetica",10)</font>
+    <table>
+      <tablesticky sticky="w"/>
+      <tablerow/>
+      <led><halpin>"tlo-messen-led"</halpin><size>16</size><on_color>"yellow"</on_color><off_color>"gray35"</off_color></led>
+      <label><text>"Length sensor"</text><font>("Helvetica",10)</font></label>
+      <tablerow/>
+      <led><halpin>"kantentaster-led"</halpin><size>16</size><on_color>"yellow"</on_color><off_color>"gray35"</off_color></led>
+      <label><text>"Edge finder"</text><font>("Helvetica",10)</font></label>
+      <tablerow/>
+      <led><halpin>"probe-in-led"</halpin><size>16</size><on_color>"yellow"</on_color><off_color>"gray35"</off_color></led>
+      <label><text>"Probe input"</text><font>("Helvetica",10)</font></label>
+    </table>
+    <button>
+      <halpin>"touchoff"</halpin>
+      <text>"Touch off Z (sensor on stock)"</text>
+      <font>("Helvetica",10)</font>
+    </button>
+    <button>
+      <halpin>"xy-zero"</halpin>
+      <text>"Set X/Y zero here (G54)"</text>
+      <font>("Helvetica",10)</font>
+    </button>
+  </labelframe>
+</pyvcp>

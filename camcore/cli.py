@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Command line: camcore JOB.json [-o out.nc], camcore check JOB.json (see check.py),
 camcore rotary-wizard MODEL.stl (see wizard.py), camcore relief INPUT (see relief/cli.py),
-camcore inlay-fit POCKET.json PLUG.json, camcore tools add|rack|remove|pull|show|sync-tbl (see tool_wizard.py)
-(see inlay_fit.py) or camcore gui [JOB.json] (see gui/)"""
+camcore inlay-fit POCKET.json PLUG.json (see inlay_fit.py), camcore tools add|number|remove|pull|show|sync-tbl
+(see tool_wizard.py), camcore machine import LINUXCNC.ini (see machine_import.py) or camcore gui [JOB.json] (see gui/)"""
 from __future__ import annotations
 
 import argparse
@@ -30,6 +30,9 @@ def main(argv=None):
     if argv[:1] == ["tools"]:
         from .tool_wizard import main as tools_main
         sys.exit(tools_main(argv[1:]))
+    if argv[:1] == ["machine"]:
+        from .machine_import import main as machine_main
+        sys.exit(machine_main(argv[1:]))
     if argv[:1] == ["gui"]:
         from .gui import main as gui_main
         sys.exit(gui_main(argv[1:]))

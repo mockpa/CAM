@@ -1,10 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Start LinuxCNC after rebuilding its tool table from the central tool bench.
-#   start-linuxcnc.sh ~/linuxcnc/configs/printnc/printnc.ini
+#   start-linuxcnc.sh ~/linuxcnc/configs/printnc-fraese/printnc.ini
 # Needs toolbench.py next to this script (a copy of camcore/toolbench.py) and git.
 # Tool lengths (Z) stay in tool.tbl for unchanged tools; see the docstring of toolbench.py.
-# If the sync fails (offline, bad rack.json), LinuxCNC starts with the old tool.tbl.
+# If the sync fails (offline, bad tools.json), LinuxCNC starts with the old tool.tbl.
 set -u
 INI="${1:?usage: start-linuxcnc.sh CONFIG.ini}"
 HERE="$(cd "$(dirname "$0")" && pwd)"

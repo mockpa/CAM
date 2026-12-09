@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tool library editor: the tools of the job's library file and their feeds and
-speeds per material. Edits a working copy; Save writes the file only if it
-passes the checks load_library makes."""
+"""Tool library editor: the tools of the job's library file, or of the central tool
+bench, and their feeds and speeds per material. Edits a working copy; Save writes
+the file (the bench: commits and pushes) only if it passes the checks load_library makes."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QInputDialog, QLabel, QPushButton,
+from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QInputDialog, QLabel, QPushButton,
                                QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ..tooltips import CUTTING_TIPS, TOOL_TIPS
-from ..project import CUTTING_KEYS, TOOL_KINDS, format_value, parse_value, save_library, tool_fields, unique_name
+from ..project import (CUTTING_KEYS, TOOL_KINDS, format_value, parse_value, save_bench, save_library,
+                       tool_fields, unique_name)
 
 
 class ToolEditor(QWidget):
@@ -21,14 +22,14 @@ class ToolEditor(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.path, self.data, self.dirty = None, {}, False
-        self.bench, self._bench_source = False, None
+        self.bench, self._bench_source, self.bench_commit, self.loaded = False, None, None, {}
         v = QVBoxLayout(self)
         self.title = QLabel()
         v.addWidget(self.title)
         bar = QHBoxLayout()
         self.buttons = []
         for label, fn, tip in [
-                ("Add tool", self.add_tool, "Add a tool in the next free ATC pocket"),
+                ("Add tool", self.add_tool, "Add a tool with the next free tool number"),
                 ("Remove tool", self.remove_tool, "Delete the selected tool"),
                 ("Add material", self.add_material, "Add feeds and speeds for a material to the selected tool"),
                 ("Remove material", self.remove_material, "Delete the selected material row"),
@@ -40,6 +41,8 @@ class ToolEditor(QWidget):
             b.clicked.connect(fn)
             bar.addWidget(b)
             self.buttons.append(b)
+            if fn == self.save:
+                self.save_btn = b
         bar.addStretch()
         v.addLayout(bar)
         self.fields = tool_fields()
@@ -68,21 +71,22 @@ class ToolEditor(QWidget):
     # --- loading ---------------------------------------------------------------------------------
 
     def load(self, path: Path | None, bench=None):
-        """Load a library file, or show the tool bench read-only: `bench` is a callable
-        returning (tools, title) (Project.bench_library); edits belong in the bench repo."""
+        """Load a library file, or the central tool bench: `bench` is a callable returning
+        (tools, title, commit) (Project.bench_library). Bench edits are pushed on Save."""
         self.path = Path(path) if path else None
         self.data = {}
         self.status.clear()
-        self._set_readonly(bench is not None)
-        self._bench_source = bench
+        self.bench, self._bench_source, self.bench_commit, self.loaded = bench is not None, bench, None, {}
+        self.save_btn.setText("Save and push" if self.bench else "Save library")
         if bench is not None:
             self.path = None
             try:
-                self.data, title = bench()
-                self.title.setText(f"{title}<br>Read-only here: edit tools.json and rack.json in the "
-                                   f"tool bench repository, then Revert to reload.")
+                self.data, title, self.bench_commit = bench()
+                self.loaded = json.loads(json.dumps(self.data))
+                self.title.setText(title)
             except (OSError, RuntimeError, ValueError) as e:
                 self.title.setText(f"Cannot read the tool bench: {e}")
+                self.bench_commit = None
         elif self.path is None:
             self.title.setText("This job names no tool library (\"tool_library\" on the Job tab).")
         else:
@@ -95,13 +99,8 @@ class ToolEditor(QWidget):
         self.dirty = False
         self._fill_tools()
 
-    def _set_readonly(self, on: bool):
-        self.bench = on
-        for b in self.buttons:
-            b.setEnabled(not on or b.text() == "Revert")
-        triggers = QAbstractItemView.NoEditTriggers if on else QAbstractItemView.AllEditTriggers
-        self.tools.setEditTriggers(triggers)
-        self.cutting.setEditTriggers(triggers)
+    def editable(self) -> bool:
+        return self.path is not None or self.bench_commit is not None
 
     def revert(self):
         if self.bench:                        # pull the latest bench
@@ -128,14 +127,12 @@ class ToolEditor(QWidget):
                     box = QComboBox()
                     box.addItems(TOOL_KINDS)
                     box.setCurrentText(tool.get("kind", "flat"))
-                    box.setEnabled(not self.bench)
                     box.textActivated.connect(lambda v, n=name: self._set_tool(n, "kind", v))
                     t.setCellWidget(r, c, box)
                     t.setItem(r, c, QTableWidgetItem())
                 elif f.type in (bool, "bool"):
                     it = QTableWidgetItem()
-                    it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable
-                                | (Qt.NoItemFlags if self.bench else Qt.ItemIsUserCheckable))
+                    it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable | Qt.ItemIsSelectable)
                     it.setCheckState(Qt.Checked if tool.get(f.name, f.default) else Qt.Unchecked)
                     t.setItem(r, c, it)
                 else:
@@ -182,8 +179,6 @@ class ToolEditor(QWidget):
         self.status.setText("unsaved changes")
 
     def _set_tool(self, name, key, value):
-        if self.bench:
-            return
         if value is None:
             self.data[name].pop(key, None)
         else:
@@ -191,7 +186,7 @@ class ToolEditor(QWidget):
         self._touch()
 
     def _tool_edited(self, item):
-        if self._loading or self.bench:
+        if self._loading:
             return
         r, c = item.row(), item.column()
         name = list(self.data)[r]
@@ -219,7 +214,7 @@ class ToolEditor(QWidget):
 
     def _cutting_edited(self, item):
         name = self.current()
-        if self._loading or self.bench or name is None:
+        if self._loading or name is None:
             return
         cut = self.data[name].setdefault("cutting", {})
         r, c = item.row(), item.column()
@@ -241,7 +236,16 @@ class ToolEditor(QWidget):
         self._touch()
 
     def add_tool(self):
-        if self.path is None:
+        if not self.editable():
+            return
+        if self.bench:                        # the tool wizard: same questions as `camcore tools add`
+            from .tool_wizard_dialog import ToolWizardDialog
+            d = ToolWizardDialog(self.data, parent=self)
+            if d.exec():
+                name, entry = d.result_tool()
+                self.data[name] = entry
+                self._touch()
+                self._fill_tools(len(self.data) - 1)
             return
         name = unique_name("tool", self.data)
         nums = [t.get("number") or 0 for t in self.data.values()]
@@ -282,6 +286,18 @@ class ToolEditor(QWidget):
         self._show_cutting(self.tools.currentRow())
 
     def save(self) -> bool:
+        if self.bench:
+            if self.bench_commit is None:
+                return False
+            try:
+                bench = save_bench(self.loaded, self.data, self.bench_commit)
+            except (TypeError, ValueError, RuntimeError, OSError) as e:
+                self.status.setText(f"not saved: {e}")
+                return False
+            self.load(None, bench=self._bench_source)
+            self.status.setText(f"pushed as {bench.describe()}")
+            self.saved.emit()
+            return True
         if self.path is None:
             return False
         try:

@@ -3,6 +3,8 @@ import json
 import shutil
 from pathlib import Path
 
+import numpy as np
+
 from camcore.check import check, fast_sim_ini, sim_var
 
 ROOT = Path(__file__).parent.parent
@@ -75,3 +77,74 @@ def test_check_sim_raises_only_the_speed_limits():
     # only in speed sections, comments and other keys untouched
     assert fast_sim_ini("[FOO]\nMAX_VELOCITY = 5\n[JOINT_0]\nMAX_VELOCITY = 5 ; x\r\n") == \
         "[FOO]\nMAX_VELOCITY = 5\n[JOINT_0]\nMAX_VELOCITY = 30000 ; x\r\n"
+
+
+def manual_machine(tmp_path):
+    """The provisional PrintNC without a tool changer (as it is built now)."""
+    m = json.loads(PRINTNC.read_text())
+    m["tool_change"] = "manual"
+    m.pop("atc_pockets", None)
+    for k in ("sim",):                                   # relative paths: keep them pointing at machine/
+        m[k] = {**m[k], "ini": str(PRINTNC.parent / m[k]["ini"])}
+    p = tmp_path / "manual.json"
+    p.write_text(json.dumps(m))
+    return p
+
+
+def test_manual_tool_changes_write_one_program_per_tool(tmp_path):
+    from camcore.verify import Machine, machine_from_library, run
+    out = tmp_path / "out"
+    (out).mkdir()
+    (out / "sign.ngc").write_text("old single program")
+    assert check(copy_job(tmp_path), out, manual_machine(tmp_path), sim=False, log=lambda s: None)
+    files = sorted(f.name for f in out.glob("sign_*.ngc"))
+    assert files == ["sign_1_T1.ngc", "sign_2_T4.ngc", "sign_3_T1.ngc"]     # the cut-out (em3) stays last
+    assert not (out / "sign.ngc").exists()
+    progs = [(out / f).read_text() for f in files]
+    assert progs[0].splitlines()[1] == ("(program 1 of 3: T1 em3 D3.175 - mount it, touch off Z on the stock "
+                                        "top at X80 Y45, then run)")
+    assert progs[1].splitlines()[1].startswith("(program 2 of 3: T4 v60 D12.7 - mount it, touch off Z")
+    assert all(p.count(" M6 ") == 1 for p in progs)                         # one tool each
+    report = (out / "sign_report.txt").read_text()
+    assert "manual tool changes: 3 programs" in report and "PASSED WITHOUT SIM" in report
+    # the two programs cut exactly what the single program cuts
+    machine = machine_from_library(Machine.load(PRINTNC), json.loads((EX / "tools.json").read_text()))
+    job = json.loads((EX / "sign_job.json").read_text())
+    stock = None
+    for prog in progs:
+        issues, _, stock = run(prog, machine, job["stock"], start=stock)
+        assert not [i for i in issues if i.level == "error"]
+    _, _, single = run((EX / "sign.ngc").read_text(), machine, job["stock"])
+    assert np.allclose(stock.h, single.h)
+
+
+def test_the_touch_off_spot_is_on_uncut_stock(tmp_path):
+    from camcore.check import TOUCHOFF_RADIUS, touchoff_spot
+    from camcore.verify import Stock
+    s = Stock({"type": "box", "x": [0, 100], "y": [0, 50], "z": [-10, 0]})
+    assert touchoff_spot(s) == (50, 25)                            # the middle of fresh stock
+    s.h[:150, :] = -1                                              # X 0..74.5 cut down
+    x, y = touchoff_spot(s)
+    assert x >= 75 + TOUCHOFF_RADIUS - 0.5 and 10 <= y <= 40
+    s.h[:, :] = -0.1                                               # the whole top faced
+    assert touchoff_spot(s) is None
+
+
+def test_no_touch_off_spot_left_fails_the_check(tmp_path):
+    job = json.loads((EX / "sign_job.json").read_text())
+    st = job["stock"]
+    face = {"op": "pocket", "id": "face", "shape": "all", "tool": "em6", "depth": 0.5, "step_down": 0.5}
+    job["shapes"]["all"] = {"type": "rect", "x": st["x"][0] - 5, "y": st["y"][0] - 5,
+                            "w": st["x"][1] - st["x"][0] + 10, "h": st["y"][1] - st["y"][0] + 10}
+    p = copy_job(tmp_path, shapes=job["shapes"], operations=[face] + job["operations"])
+    assert not check(p, tmp_path / "out", manual_machine(tmp_path), sim=False, log=lambda s: None)
+    report = (tmp_path / "out" / "sign_report.txt").read_text()
+    assert "no uncut stock top" in report and not list((tmp_path / "out").glob("*.ngc"))
+
+
+def test_one_tool_jobs_stay_one_program_on_a_manual_machine(tmp_path):
+    job = json.loads((EX / "sign_job.json").read_text())
+    ops = [op for op in job["operations"] if op["tool"] == "em3"]
+    out = tmp_path / "out"
+    assert check(copy_job(tmp_path, operations=ops), out, manual_machine(tmp_path), sim=False, log=lambda s: None)
+    assert [f.name for f in out.glob("*.ngc")] == ["sign.ngc"]

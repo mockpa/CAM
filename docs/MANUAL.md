@@ -442,13 +442,29 @@ If the port is taken (`port is already allocated`), an older GUI container is st
    front-left corner, Z0 on its top. Rotary jobs: Y0 Z0 on the rotary axis, and X so that the chuck's jaw
    face reads X = `x[0]` + `chuck_hold` of the job's stock (section 6.1). The check only means
    something if G54 is where it assumed.
-4. **Tools**: the program calls `Tn M6` with n = ATC pocket. The rack must hold those tools, and their
-   gauge lengths should match the library's `gauge_length`.
+4. **Tools**: the program calls `Tn M6` with n = the tool's number. With a tool changer the rack must
+   hold those tools. Without one (machine JSON `"tool_change": "manual"`, the PrintNC as built), see
+   below.
 5. **Prove every new kind of program**:
    1. air cut: G54 Z 50 mm above the real stock, run it all, watch tool changes and A moves
    2. single block through the first tool change and the first entry, feed override 25 %
    3. soft material (MDF, foam) before the real stock
    4. hand on the E-stop the first time each new operation type runs
+
+### 8.1 Manual tool changes: one program per tool
+
+Without a tool changer nothing measures a new tool's length, so a program cannot simply carry on
+after M6. On a machine with `"tool_change": "manual"`, `camcore check` writes a job with several
+tools as one program per run of a tool, in cutting order: `NAME_1_T1.ngc`, `NAME_2_T4.ngc`,
+`NAME_3_T1.ngc` (a tool can come back: the cut-out stays last). Each is verified on the stock the
+earlier ones leave and run through the LinuxCNC sim on its own; the viewer shows them in a row.
+
+For each program, in order: mount the tool its first comment line names, touch off Z on the stock
+top at the X Y it gives (`o<touchoff> call`, sensor on the stock there; the spot is still uncut,
+with at least 10 mm of uncut top around it), then run it. Do not move G54 X Y between programs.
+If the earlier programs leave no such spot (a facing pass took the whole top), the check fails:
+split the job yourself. For now this needs box stock with its top at Z0; rotary jobs with manual
+changes must use one tool per job. A job with one tool stays one program, `NAME.ngc`.
 
 ## 9. Job file reference
 
@@ -563,24 +579,33 @@ and the machine both read (default `https://github.com/mockpa/cnc_tool_bench.git
 "tool_library": "bench:"
 ```
 
-The repository holds two files:
-
-- `tools.json`: every tool you own, in the format above but **without `number`**;
-- `rack.json`: what is in the changer, `{"pockets": 6, "rack": {"1": "em3", "2": "em6"}}`.
-  A tool's number comes only from its pocket here.
+The repository holds `tools.json`: every tool you own, in the format above. Each tool keeps its
+`number` for good: it is its LinuxCNC tool number, and M6 asks you to mount the tool by it (there
+is no tool changer yet; any tool can be used in any program).
 
 camcore keeps a clone in `~/.cache/camcore/tool_bench` (`CAMCORE_BENCH_DIR`; another repository:
 `CAMCORE_BENCH_URL`). Every `camcore check` pulls it first; offline it uses the clone as it is and
 says so in the report. The report and the second line of the `.ngc` name the bench commit the
-program was made with. A job that uses a tool that is not in the rack is refused. `camcore tools
-pull` updates the clone, `camcore tools show` lists the rack. The desktop app shows the bench
-read-only on its Tool library tab (Revert pulls again): edit the repository, not the clone.
+program was made with.
 
-On the LinuxCNC PC, `machine/linuxcnc/start-linuxcnc.sh` rebuilds `tool.tbl` from the rack and then
-starts LinuxCNC (see `machine/README.md`). The machine owns the tool lengths: a pocket that still
-holds the same tool keeps its measured Z; a pocket with another tool gets Z0 until the next M6
-measures it; rows outside the pockets (the probe, T99) stay as they are. If the sync fails, LinuxCNC
-starts with the old table.
+Changing the bench (each change is checked, committed and pushed; pushing to GitHub goes over ssh,
+so it needs your GitHub key; reading needs nothing):
+
+| | |
+|---|---|
+| `camcore tools add` | a new tool, question by question: kind, diameter, corner radius or V angle, flute length, centre cutting, spindle nose to tip, feeds copied from another tool, tool number (next free one suggested), name. Flags answer questions (`--diameter 8`), `--yes` takes every suggestion |
+| `camcore tools number em6 7` | give em6 tool number 7 |
+| `camcore tools remove em6` | delete a tool |
+| `camcore tools pull` / `show` | update the local copy / list the tools by number |
+
+In the desktop app the Tool library tab edits the bench like a library file: **Add tool** asks the
+same questions, **Save and push** publishes the change, **Revert** pulls again. If someone changed
+the bench in the meantime, Save is refused: Revert and make the change again.
+
+On the LinuxCNC PC, `machine/linuxcnc/start-linuxcnc.sh` rebuilds `tool.tbl` from the bench and then
+starts LinuxCNC (see `machine/README.md`): one row per tool. A row that still names the same tool
+keeps its Z; a number that now names another tool gets Z0; rows for numbers the bench does not use
+stay as they are. If the sync fails, LinuxCNC starts with the old table.
 
 ## 11. Machine profile reference
 
@@ -594,6 +619,7 @@ where each number comes from. **All of it is provisional until the machine stand
 | `rapid_rate` | mm/min, for time estimates |
 | `has_a`, `a_max_diameter` | rotary axis; largest stock the wizard allows |
 | `atc_pockets`, `probe_tool`, `tool_table` | valid tool numbers; the controller's real `tool.tbl` once it exists |
+| `tool_change` | `"manual"`: no tool changer, one program per tool (section 8.1); default: a changer |
 | `sim` | `{"ini": "printnc_sim.ini"}` for the simulator |
 | `body` | the machine body: spindle parts, gantry, fixed obstacles, rotary unit (format in `camcore/body.py`) |
 

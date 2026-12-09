@@ -16,7 +16,8 @@ def sources():
                              check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         pytest.skip("not a git checkout")
-    return [f for f in out.split() if not f.startswith("camcore/vendor/") and (ROOT / f).exists()]
+    # machine/printnc-fraese: verbatim copy of the LinuxCNC config, kept identical to the machine
+    return [f for f in out.split() if not f.startswith(("camcore/vendor/", "machine/printnc-fraese/")) and (ROOT / f).exists()]
 
 
 def test_every_source_file_has_the_spdx_header():

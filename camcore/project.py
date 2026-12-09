@@ -194,6 +194,29 @@ def tool_fields() -> list[dataclasses.Field]:
     return [f for f in dataclasses.fields(Tool) if f.name != "name"]
 
 
+def save_bench(loaded: dict, data: dict, base: str):
+    """Publish the tool editor's bench view (`data`, edited from `loaded` as Project.bench_library
+    gave it) to the tool bench. Checked first, like save_library; refused if the bench moved
+    on since commit `base`. Returns the new toolbench.Bench."""
+    from . import toolbench
+    toolbench.library(data)                  # names both tools of a taken number
+    library_from_dict(data)
+
+    def change(inventory):
+        inventory.clear()
+        inventory.update(json.loads(json.dumps(data)))
+    return toolbench.edit(change, bench_message(loaded, data), base=base)
+
+
+def bench_message(old: dict, new: dict) -> str:
+    """A commit message naming what the editor changed."""
+    parts = [f"add {', '.join(k for k in new if k not in old)}" if any(k not in old for k in new) else "",
+             f"remove {', '.join(k for k in old if k not in new)}" if any(k not in new for k in old) else "",
+             f"change {', '.join(k for k in new if k in old and new[k] != old[k])}"
+             if any(k in old and new[k] != old[k] for k in new) else ""]
+    return "Desktop app: " + ("; ".join(p for p in parts if p) or "no change")
+
+
 def save_library(path: Path, data: dict) -> None:
     """Write a tool library after the checks load_library makes (refuses, writes nothing, if they fail)."""
     library_from_dict(data)
@@ -250,18 +273,16 @@ class Project:
     def uses_bench(self) -> bool:
         return is_bench(self.job.get("tool_library"))
 
-    def bench_library(self) -> tuple[dict, str]:
-        """(every bench tool, racked ones with their pocket number; a title) for the
-        read-only tool view. Raises OSError/RuntimeError/ValueError like toolbench."""
+    def bench_library(self) -> tuple[dict, str, str]:
+        """(the bench's tools, a title, the commit) for the tool editor.
+        Raises OSError/RuntimeError/ValueError like toolbench."""
         from . import toolbench
         bench = toolbench.current()
-        lib, unracked = toolbench.load(bench.path)
-        inventory = json.loads((bench.path / toolbench.TOOLS_FILE).read_text())
-        data = {**lib, **{k: inventory[k] for k in unracked}}
-        title = f"{bench.describe()}, {len(lib)} loaded, {len(unracked)} not in the rack"
+        data = toolbench.load(bench.path)
+        title = f"Central {bench.describe()}: {len(data)} tools (number = LinuxCNC tool number)"
         if bench.warning:
-            title += f" (warning: {bench.warning})"
-        return data, title
+            title += f"<br>warning: {bench.warning}"
+        return data, title, bench.commit
 
     def library(self) -> dict:
         return job_library(self.job, self.base)

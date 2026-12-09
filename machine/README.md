@@ -69,7 +69,8 @@ Then start LinuxCNC through the wrapper (also in the desktop launcher's `Exec=` 
 ```
 
 It pulls the bench, rewrites the `TOOL_TABLE` of that INI (old one kept as `tool.tbl.bak`) and
-starts LinuxCNC. Measured lengths stay; a pocket that got another tool is set to Z0 and must be
-measured (M6) before it cuts. It never touches the table while LinuxCNC runs. Manually:
+starts LinuxCNC: one row per bench tool, T = P = its number. A row that still names the same tool
+keeps its Z; a number that names another tool gets Z0. Rows for numbers the bench does not use stay.
+It never touches the table while LinuxCNC runs. Manually:
 `python3 ~/bin/toolbench.py sync-tbl ~/linuxcnc/configs/printnc/tool.tbl`. Copy `toolbench.py`
 again after it changes here.

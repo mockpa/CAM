@@ -174,17 +174,16 @@ def param_sources(fn, own: dict, defaults: dict, cutting: dict) -> dict:
     return out
 
 
-def library_data(job: dict, base_dir: Path) -> tuple[dict, list[str], "toolbench.Bench | None"]:
-    """(raw library dicts, names of bench tools not in the rack, the bench or None) of the
-    job's "tool_library": a JSON file relative to the job, or "bench:" (toolbench.py)."""
+def library_data(job: dict, base_dir: Path) -> tuple[dict, "toolbench.Bench | None"]:
+    """(raw library dicts, the bench or None) of the job's "tool_library": a JSON file
+    relative to the job, or "bench:" (the central tool bench, toolbench.py)."""
     ref = job.get("tool_library")
     if ref is None:
-        return {}, [], None
+        return {}, None
     if toolbench.is_bench(ref):
         bench = toolbench.current()
-        lib, unracked = toolbench.load(bench.path)
-        return lib, unracked, bench
-    return json.loads((base_dir / ref).read_text()), [], None
+        return toolbench.load(bench.path), bench
+    return json.loads((base_dir / ref).read_text()), None
 
 
 def run_job(job: dict, base_dir: Path = Path(".")):
@@ -194,11 +193,10 @@ def run_job(job: dict, base_dir: Path = Path(".")):
     the tool's "cutting" data for the job's "material", the job's "defaults".
     The last two only supply parameters the operation actually takes.
     """
-    lib, unracked, _ = library_data(job, base_dir)
+    lib, _ = library_data(job, base_dir)
     raw = {**lib, **job.get("tools", {})}
     tools = library_from_dict(lib)
     tools.update({k: Tool.from_dict({"name": k, **v}) for k, v in job.get("tools", {}).items()})
-    unracked = [n for n in unracked if n not in tools]
     shapes = {k: build_shape(v, base_dir) for k, v in job.get("shapes", {}).items()}
     models = {k: build_model(v, base_dir) for k, v in job.get("models", {}).items()}
     native = set()                           # ids of toolpaths that already carry A (not wrapped)
@@ -221,10 +219,6 @@ def run_job(job: dict, base_dir: Path = Path(".")):
         after = spec_own.pop("after", [])
         if op_id in by_id:
             raise ValueError(f"duplicate operation id {op_id!r}")
-        for key in ("tool", "clear_tool"):
-            if spec_own.get(key) in unracked:    # the post would number it itself: another tool's pocket
-                raise ValueError(f"operation {op_id!r} ({kind}): {key} {spec_own[key]!r} is in the tool bench "
-                                 f"but not loaded in the changer (add it to rack.json)")
         check_refs(op_id, kind, {"tool": spec_own.get("tool"), **spec_own}, tools, shapes, models)
         tool_name = spec_own.pop("tool")
         index_spec = spec_own.pop("index", None if "model" in spec_own else job.get("index"))

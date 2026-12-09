@@ -457,31 +457,87 @@ def test_operation_without_a_shape_is_flagged(qtbot, window, ex):
     assert "shape 'gone' is not in the job" in form.warning.text()
 
 
-def test_tool_bench_is_shown_read_only(qtbot, window, ex, tmp_path, monkeypatch):
+def bench_job(ex, tmp_path, monkeypatch):
+    """The sign job on a local tool bench (bare origin) seeded with the example tools."""
     import subprocess
 
     from camcore import toolbench
-    origin = tmp_path / "bench"
-    origin.mkdir()
-    lib = json.loads((EX / "tools.json").read_text())
-    (origin / "tools.json").write_text(json.dumps({k: {kk: v for kk, v in t.items() if kk != "number"}
-                                                   for k, t in lib.items()}))
-    (origin / "rack.json").write_text(json.dumps({"pockets": 6, "rack": {"1": "em3", "2": "em6"}}))
-    for cmd in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@example.com",
-                                               "commit", "-qm", "tools"]):
-        subprocess.run(["git", "-C", str(origin), *cmd], check=True, capture_output=True)
+    work, origin = tmp_path / "bench", tmp_path / "origin.git"
+    work.mkdir()
+    shutil.copy(EX / "tools.json", work / "tools.json")
+    for k in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+        monkeypatch.setenv(k, "t")
+    for k in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(k, "t@example.com")
+    for cmd in (["init", "-q", "-b", "main"], ["add", "."], ["commit", "-qm", "tools"]):
+        subprocess.run(["git", "-C", str(work), *cmd], check=True, capture_output=True)
+    subprocess.run(["git", "clone", "-q", "--bare", str(work), str(origin)], check=True)
     monkeypatch.setenv("CAMCORE_BENCH_URL", str(origin))
     monkeypatch.setenv("CAMCORE_BENCH_DIR", str(tmp_path / "cache"))
+    monkeypatch.delenv("CAMCORE_BENCH_PUSH_URL", raising=False)
     monkeypatch.setattr(toolbench, "_current", None)
     job = json.loads((ex / "sign_job.json").read_text())
     job["tool_library"] = "bench:"
     (ex / "sign_job.json").write_text(json.dumps(job))
+    return origin
+
+
+def origin_file(origin, name):
+    import subprocess
+    return json.loads(subprocess.run(["git", "-C", str(origin), "show", f"main:{name}"],
+                                     capture_output=True, text=True, check=True).stdout)
+
+
+def test_tool_bench_edits_are_pushed(qtbot, window, ex, tmp_path, monkeypatch):
+    origin = bench_job(ex, tmp_path, monkeypatch)
     te = window(ex / "sign_job.json").tools_panel
-    assert te.bench and te.names()[:2] == ["em3", "em6"] and te.data["em3"]["number"] == 1
-    assert "number" not in te.data["v90"]                      # in the inventory, not in the rack
-    assert "tool bench" in te.title.text()
-    col = 1 + [f.name for f in te.fields].index("diameter")
-    te.tools.item(0, col).setText("3.0")
-    assert te.data["em3"]["diameter"] == 3.175 and not te.dirty
-    assert not te.save()
-    assert [b.isEnabled() for b in te.buttons] == [False] * 5 + [True]
+    assert te.bench and te.names()[:2] == ["em3", "em6"] and te.data["v90"]["number"] == 5
+    assert "tool bench" in te.title.text() and te.save_btn.text() == "Save and push"
+    names = [f.name for f in te.fields]
+    te.tools.item(0, 1 + names.index("flute_length")).setText("13")
+    te.tools.item(4, 1 + names.index("number")).setText("9")
+    assert te.dirty and te.save()
+    tools = origin_file(origin, "tools.json")
+    assert tools["em3"]["flute_length"] == 13 and tools["v90"]["number"] == 9
+    assert "pushed as tool bench" in te.status.text() and not te.dirty
+    te.tools.item(4, 1 + names.index("number")).setText("1")       # em3's number
+    assert not te.save() and "both have number 1" in te.status.text()
+
+
+def test_tool_wizard_dialog_adds_a_tool(qtbot, window, ex, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QDialogButtonBox
+
+    from camcore.gui.tool_wizard_dialog import ToolWizardDialog
+    origin = bench_job(ex, tmp_path, monkeypatch)
+    te = window(ex / "sign_job.json").tools_panel
+    d = ToolWizardDialog(te.data)
+    qtbot.addWidget(d)
+    ok = d.buttons.button(QDialogButtonBox.Ok)
+    assert not d.widget("v_angle").isVisibleTo(d) and d.widget("number").text() == "6"
+    d.set_answer("kind", "vbit")
+    assert d.widget("v_angle").isVisibleTo(d) and not d.widget("corner_radius").isVisibleTo(d)
+    d.set_answer("diameter", "6")
+    assert d.widget("flute_length").text() == "5.2"               # follows: cone height of 6 mm at 60 deg
+    assert d.widget("name").text() == "v60-6"
+    d.set_answer("number", "2")
+    assert "T2 is em6 already" in d.rows["number"][2].text() and not ok.isEnabled()
+    d.set_answer("number", "17")
+    assert ok.isEnabled()
+    name, entry = d.result_tool()
+    assert (name, entry["number"], entry["v_angle"], entry["center_cutting"]) == ("v60-6", 17, 60.0, True)
+    import camcore.gui.tool_wizard_dialog as twd
+
+    class Answered:                                             # the dialog as the user left it
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def exec(self):
+            return True
+
+        def result_tool(self):
+            return name, entry
+    monkeypatch.setattr(twd, "ToolWizardDialog", Answered)
+    te.add_tool()
+    assert te.data["v60-6"]["number"] == 17
+    assert te.save()
+    assert origin_file(origin, "tools.json")["v60-6"]["number"] == 17

@@ -53,6 +53,7 @@ CAMCORE_VERIFY_PYTHON=1 forces the Python code.
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
 import os
@@ -446,10 +447,15 @@ def parse(text: str):
         yield n, words, raw
 
 
-def run(text: str, machine: Machine, stock_spec: dict | None, res: float = 0.5):
+def run(text: str, machine: Machine, stock_spec: dict | None, res: float = 0.5, start: "Stock | None" = None):
+    """Replay a program. `start`: the stock as an earlier program left it (a copy is cut;
+    one program per tool on a machine without a tool changer), else fresh stock from the spec."""
     issues: list[Issue] = []
     motions: list[Motion] = []
-    stock = Stock(stock_spec, res) if stock_spec else None
+    if start is not None:
+        stock = copy.deepcopy(start)
+    else:
+        stock = Stock(stock_spec, res) if stock_spec else None
     pos = {"x": 0.0, "y": 0.0, "z": 0.0, "a": 0.0}
     tool, prepped, offset_on, spindle, inverse_time = 0, None, False, False, False
     motion_mode = None
